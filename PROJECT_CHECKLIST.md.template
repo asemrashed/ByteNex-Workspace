@@ -1,0 +1,29 @@
+# PROJECT_CHECKLIST — {{PROJECT_NAME}}
+
+Run at the end of each phase. Tick ONLY what was verified (command run, test passed, behavior observed). Delete rows for capabilities this project doesn't use.
+
+## Config & providers
+- [ ] App refuses to boot with missing/invalid env (try it).
+- [ ] `.env.example` matches the Zod schema; no secret in any client-exposed var.
+- [ ] Each enabled provider works via its adapter; each disabled capability's endpoints are rejected server-side.
+- [ ] `PAYMENT_PROVIDER` is blank unless the user chose a gateway.
+
+## Security & authorization
+- [ ] Every route has an explicit access policy; no unintended public routes.
+- [ ] Per new route: 401 unauthenticated, 403 wrong role, 403/404 other user's resource ID.
+- [ ] Uploads validated (size, type, content); private files need authorization.
+- [ ] No secrets/PII in logs; webhooks signature-verified.
+- [ ] Device limits enforced server-side (if enabled).
+
+## Reliability & data
+- [ ] Multi-step writes are transactional; retried/webhook handlers proven idempotent (replay test).
+- [ ] Migrations reviewed; backup taken before destructive ones.
+
+## Quality
+- [ ] Lint, typecheck, tests, build all green.
+- [ ] List endpoints paginated and indexed; no N+1 on new queries.
+- [ ] Critical flows tested (happy path + failure + invalid input).
+
+## Deploy (if releasing)
+- [ ] `/health` and `/ready` respond; rollback path noted.
+- [ ] Backup restore verified at least once.

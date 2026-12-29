@@ -1,0 +1,429 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import {
+  updateProject,
+  archiveProject,
+  deleteProject,
+  addProjectMember,
+  removeProjectMember,
+} from "@/app/actions/projects";
+import { EntityAssetsSection } from "@/components/ui/entity-assets-section";
+import { Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectOption } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+
+type Member = {
+  userId: string;
+  name: string | null;
+  email: string;
+  role: "ADMIN" | "MEMBER";
+  joinedAt: string;
+};
+
+type UserOption = {
+  id: string;
+  name: string | null;
+  email: string;
+};
+
+type TaskItem = {
+  id: string;
+  title: string;
+  status: "BACKLOG" | "TO_DO" | "IN_PROGRESS" | "REVIEW" | "TESTING" | "DONE" | "BLOCKED";
+  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  assigneeId: string | null;
+  assignee: { name: string | null; email: string } | null;
+};
+
+type ProjectDetailProps = {
+  project: {
+    id: string;
+    name: string;
+    description: string | null;
+    status: "PLANNING" | "ACTIVE" | "ON_HOLD" | "COMPLETED" | "CANCELLED";
+    isPrivate: boolean;
+    createdAt: string;
+    updatedAt: string;
+    memberCount: number;
+    members: Member[];
+  };
+  tasks: TaskItem[];
+  allUsers: UserOption[];
+  currentUserId: string;
+  canManage: boolean;
+};
+
+export function ProjectDetailView({
+  project,
+  tasks,
+  allUsers,
+  canManage,
+}: ProjectDetailProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+
+  async function handleUpdateProject(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (isPending) return;
+    setError(null);
+    const formData = new FormData(e.currentTarget);
+
+    startTransition(async () => {
+      try {
+        await updateProject(project.id, formData);
+        setIsEditing(false);
+        router.refresh();
+      } catch (err: any) {
+        setError(err.message || "Failed to update project");
+      }
+    });
+  }
+
+  async function handleArchive() {
+    if (isPending) return;
+    if (!confirm("Are you sure you want to archive this project?")) return;
+    setError(null);
+    startTransition(async () => {
+      try {
+        await archiveProject(project.id);
+        router.refresh();
+      } catch (err: any) {
+        setError(err.message || "Failed to archive project");
+      }
+    });
+  }
+
+  async function handleDeleteProject() {
+    if (isPending) return;
+    if (
+      !confirm(
+        `Permanently delete "${project.name}" and all its tasks and project files? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    startTransition(async () => {
+      try {
+        await deleteProject(project.id);
+        router.push("/projects");
+        router.refresh();
+      } catch (err: any) {
+        setError(err.message || "Failed to delete project");
+      }
+    });
+  }
+
+  async function handleAddMember(e: React.FormEvent) {
+    e.preventDefault();
+    if (isPending || !selectedUserId) return;
+    setError(null);
+
+    startTransition(async () => {
+      try {
+        await addProjectMember(project.id, selectedUserId);
+        setIsMemberModalOpen(false);
+        setSelectedUserId("");
+        router.refresh();
+      } catch (err: any) {
+        setError(err.message || "Failed to add member");
+      }
+    });
+  }
+
+  async function handleRemoveMember(userId: string) {
+    if (isPending) return;
+    if (!confirm("Remove this member from the project?")) return;
+    setError(null);
+
+    startTransition(async () => {
+      try {
+        await removeProjectMember(project.id, userId);
+        router.refresh();
+      } catch (err: any) {
+        setError(err.message || "Failed to remove member");
+      }
+    });
+  }
+
+  const existingMemberIds = new Set(project.members.map((m) => m.userId));
+  const availableUsers = allUsers.filter((u) => !existingMemberIds.has(u.id));
+  const doneCount = tasks.filter((t) => t.status === "DONE").length;
+
+  return (
+    <div className="space-y-6">
+      {error && (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+          {error}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold text-slate-900">{project.name}</h1>
+            <Badge variant="outline">{project.status.replace("_", " ")}</Badge>
+            <Badge variant="secondary">
+              {project.isPrivate ? "Restricted" : "Company-wide"}
+            </Badge>
+          </div>
+          <p className="mt-1 text-sm text-slate-500">
+            Created on {new Date(project.createdAt).toLocaleDateString()} ·{" "}
+            {doneCount}/{tasks.length} tasks done
+          </p>
+        </div>
+
+        {canManage && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setError(null);
+                setIsEditing(true);
+              }}
+            >
+              Edit Project
+            </Button>
+            {project.status !== "CANCELLED" && (
+              <Button
+                variant="outline"
+                onClick={handleArchive}
+                disabled={isPending}
+              >
+                Archive
+              </Button>
+            )}
+            <Button
+              variant="destructive"
+              onClick={handleDeleteProject}
+              disabled={isPending}
+            >
+              <Trash2 className="mr-1.5 h-4 w-4" />
+              Delete Project
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-3">
+        <div className="space-y-6 md:col-span-2">
+          <Card className="border-slate-200/80 shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base">Description</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="whitespace-pre-wrap text-sm text-slate-600">
+                {project.description || "No description provided for this project."}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="border-slate-200/80 shadow-sm">
+            <CardContent className="pt-6">
+              <EntityAssetsSection
+                entityType="PROJECT"
+                entityId={project.id}
+                title="Project Files & Images"
+              />
+            </CardContent>
+          </Card>
+        </div>
+
+        <div>
+          <Card className="border-slate-200/80 shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-base font-medium">
+                Team Members ({project.members.length})
+              </CardTitle>
+              {canManage && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setError(null);
+                    setSelectedUserId("");
+                    setIsMemberModalOpen(true);
+                  }}
+                >
+                  Add Member
+                </Button>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-2 pt-3">
+              {project.members.map((m) => (
+                <div
+                  key={m.userId}
+                  className="flex items-center justify-between border-b border-slate-100 py-2 text-sm last:border-0"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-800">
+                      {m.name || m.email}
+                    </p>
+                    <p className="text-xs text-slate-400">{m.role}</p>
+                  </div>
+                  {canManage && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-xs text-destructive hover:text-destructive"
+                      onClick={() => handleRemoveMember(m.userId)}
+                      disabled={isPending}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Edit Project Modal */}
+      <Dialog
+        open={isEditing}
+        onOpenChange={(next) => {
+          if (!next && !isPending) setIsEditing(false);
+          else if (next) setIsEditing(true);
+        }}
+      >
+        <DialogContent
+          onClose={() => {
+            if (!isPending) setIsEditing(false);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Edit Project</DialogTitle>
+            <DialogDescription>Update project details and status.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleUpdateProject} className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">Name</Label>
+              <Input
+                id="edit-name"
+                name="name"
+                defaultValue={project.name}
+                required
+                maxLength={120}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-description">Description</Label>
+              <Textarea
+                id="edit-description"
+                name="description"
+                defaultValue={project.description || ""}
+                rows={3}
+                maxLength={2000}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-status">Status</Label>
+              <Select id="edit-status" name="status" defaultValue={project.status}>
+                <SelectOption value="PLANNING">Planning</SelectOption>
+                <SelectOption value="ACTIVE">Active</SelectOption>
+                <SelectOption value="ON_HOLD">On Hold</SelectOption>
+                <SelectOption value="COMPLETED">Completed</SelectOption>
+                <SelectOption value="CANCELLED">Cancelled</SelectOption>
+              </Select>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isPending}
+                onClick={() => setIsEditing(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isPending}
+                className="bg-[#5fb878] text-white hover:bg-[#4fa467]"
+              >
+                {isPending ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Member Modal */}
+      <Dialog
+        open={isMemberModalOpen}
+        onOpenChange={(next) => {
+          if (!next && !isPending) setIsMemberModalOpen(false);
+          else if (next) setIsMemberModalOpen(true);
+        }}
+      >
+        <DialogContent
+          onClose={() => {
+            if (!isPending) setIsMemberModalOpen(false);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Add Project Member</DialogTitle>
+            <DialogDescription>
+              Select an active team member to add to this project.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleAddMember} className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="userId">Team Member</Label>
+              <select
+                id="userId"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+                value={selectedUserId}
+                onChange={(e) => setSelectedUserId(e.target.value)}
+                required
+              >
+                <option value="">Select a member...</option>
+                {availableUsers.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name ? `${u.name} (${u.email})` : u.email}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isPending}
+                onClick={() => setIsMemberModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isPending || !selectedUserId}
+                className="bg-[#5fb878] text-white hover:bg-[#4fa467]"
+              >
+                {isPending ? "Adding..." : "Add to Project"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

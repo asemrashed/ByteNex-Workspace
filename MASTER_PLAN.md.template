@@ -1,0 +1,57 @@
+# MASTER PLAN — {{PROJECT_NAME}}
+> Current: Phase 1 — Foundation
+> Next: Phase 2 — {{PHASE_2_NAME}}
+> Update the two pointer lines above after every phase. Read ONLY the current phase.
+
+Generate this plan FROM the project's Requirements Intake in `CLAUDE.md`. Keep only deliverables the project actually needs; delete the rest. Business workflows and acceptance criteria are written per phase below.
+
+---
+
+## Phase 1 — Foundation 🔄 IN PROGRESS ← START HERE
+
+### Always
+- [ ] Repo layout per `CLAUDE.md` Layout ({{monorepo | single-app}})
+- [ ] Env config + Zod validation (+ provider factories for enabled capabilities only)
+- [ ] Prisma schema v1: {{CORE_ENTITIES}}
+- [ ] Base folder structure for {{APP_AREAS}}
+- [ ] Error handling + structured logging baseline
+
+### If the project has users/accounts
+- [ ] Auth: session/login/logout (+ register, password reset if required)
+- [ ] RBAC: roles + permission matrix ({{PROJECT_ROLES}})
+- [ ] Security layer: Helmet, CSRF, rate limit, DOMPurify (if user HTML), `server-only`
+
+### If the project has a UI
+- [ ] Shared UI primitives (shadcn baseline) + only the shared components the screens need (check `component-registry`)
+- [ ] TanStack Query setup + api-client + query-key convention (if it consumes an API)
+
+### Optional capabilities (include ONLY if enabled in Intake)
+- [ ] Storage · [ ] Email/SMS · [ ] Redis · [ ] Background jobs · [ ] Audit log · [ ] Device limits · [ ] Payments (gateway must be chosen by user first)
+
+### Exit criteria
+- {{CRITERION}} — e.g. "an admin can log in, create a core entity, and see it listed."
+- Every route has an explicit access policy; protected routes block unauthenticated access.
+- Zero secrets in client bundle. `PROJECT_CHECKLIST.md` run for this phase.
+
+---
+
+## Phase 2 — {{PHASE_2_NAME}} ⏳ NEXT
+- Workflow / feature: {{FEATURE}}
+- Acceptance criteria: {{CRITERIA}}
+
+---
+
+## Phase 3 — {{PHASE_3_NAME}} ⏳
+- Workflow / feature: {{FEATURE}}
+- Acceptance criteria: {{CRITERIA}}
+
+---
+
+## Phase N — Hardening & Scale (ONLY items justified by requirements, traffic or deployment) ⏳
+Pick what applies; delete the rest:
+- [ ] PWA / offline (only if the project must be installable/offline)
+- [ ] Redis caching for measured hot reads
+- [ ] CDN, connection pooling, load balancing (only with real traffic/infra need)
+- [ ] Lighthouse / load targets (set numbers from requirements, not defaults)
+- [ ] Index tuning, query review, code splitting
+- [ ] Backup restore drill + rollback rehearsal

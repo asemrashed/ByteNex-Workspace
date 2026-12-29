@@ -1,0 +1,147 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { UserPlus } from "lucide-react";
+import { inviteUser } from "@/app/actions/auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectOption } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+
+export function InviteUserButton({
+  currentUserRole,
+}: {
+  currentUserRole: "SUPER_ADMIN" | "CO_FOUNDER" | "MEMBER";
+}) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+
+  const canInvite =
+    currentUserRole === "SUPER_ADMIN" || currentUserRole === "CO_FOUNDER";
+
+  if (!canInvite) return null;
+
+  function handleClose() {
+    if (isPending) return;
+    setOpen(false);
+    setError(null);
+    setSuccess(null);
+  }
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (isPending) return;
+    setError(null);
+    setSuccess(null);
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+
+    startTransition(async () => {
+      try {
+        const res = await inviteUser(formData);
+        setSuccess(`Invitation sent to ${res.email}`);
+        form.reset();
+        router.refresh();
+        setTimeout(() => {
+          setOpen(false);
+          setSuccess(null);
+        }, 800);
+      } catch (err: any) {
+        setError(err?.message || "Failed to send invitation");
+      }
+    });
+  }
+
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setError(null);
+          setSuccess(null);
+          setOpen(true);
+        }}
+        className="bg-[#5fb878] text-white hover:bg-[#4fa467]"
+      >
+        <UserPlus className="mr-2 h-4 w-4" />
+        Invite Member
+      </Button>
+
+      <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : handleClose())}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Invite Team Member</DialogTitle>
+            <DialogDescription>
+              Send an email invitation (e.g. Gmail). Invited users can sign in with
+              Google or set a password.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmit} className="space-y-4 py-2">
+            {error && (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                {error}
+              </div>
+            )}
+            {success && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                {success}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="invite-email">Email Address</Label>
+              <Input
+                id="invite-email"
+                name="email"
+                type="email"
+                placeholder="teammate@gmail.com"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="invite-role">Role</Label>
+              <Select id="invite-role" name="role" defaultValue="MEMBER">
+                <SelectOption value="MEMBER">Member</SelectOption>
+                <SelectOption value="CO_FOUNDER">Co-founder</SelectOption>
+                {currentUserRole === "SUPER_ADMIN" && (
+                  <SelectOption value="SUPER_ADMIN">Super Admin</SelectOption>
+                )}
+              </Select>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleClose}
+                disabled={isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isPending}
+                className="bg-[#5fb878] text-white hover:bg-[#4fa467]"
+              >
+                {isPending ? "Sending..." : "Send Invitation"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

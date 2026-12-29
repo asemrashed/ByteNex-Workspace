@@ -1,0 +1,39 @@
+# CLAUDE.md — {{PROJECT_NAME}}
+
+Inherits `GLOBAL.md` — read that first. This file only states what's DIFFERENT or
+ADDITIONAL for this project. Do not re-declare anything GLOBAL.md already covers.
+
+## What this project is
+{{ONE_PARAGRAPH_DESCRIPTION}}
+
+## Layout
+{{monorepo | single-app}} — reason: {{WHY}}  (rules in `architecture`)
+
+## Requirements Intake (answered once, before building)
+- Roles & permissions: {{ROLES}} → matrix in `auth-rbac-matrix`
+- Device limits needed? {{YES/NO + per-role limits}}
+- Payments: {{NOT NEEDED | gateway chosen by user}}  (blank until confirmed)
+- Storage: {{local | s3 | r2 | cloudinary | none}}   Database host: {{neon | self-hosted | other}}
+- Email / SMS / Redis / background jobs / audit log: {{ON/OFF each + provider}}
+
+## Stack delta (only if different from GLOBAL.md's default stack)
+{{STACK_ADDITIONS_OR_SUBSTITUTIONS — e.g. "SMS gateway adapter", "payment gateway", delete this section if none}}
+
+## Project-specific Rules (in addition to GLOBAL.md's rules)
+- {{RULE}}
+
+## 🛠️ Project Skills (in addition to Universal Skills in GLOBAL.md)
+- {{TRIGGER}} → `{{skill-name}}`
+
+## 🤖 Project Agents (in addition to Universal Agents in GLOBAL.md)
+- {{TRIGGER}} → `{{agent-name}}`
+
+## 🔭 Out of Scope (do not build)
+- {{EXCLUDED_FEATURE}}
+
+## 📁 Folder Map delta (only if different from GLOBAL.md's default)
+{{FOLDER_ADDITIONS}}
+
+---
+Keep this file under 100 lines. If it's growing past that, the extra content
+belongs in a new skill file, not here.
