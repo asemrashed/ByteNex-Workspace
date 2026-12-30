@@ -8,7 +8,15 @@ import { hasPermission, type Permission } from "@/lib/rbac";
 export type SessionUser = {
   id: string;
   email: string;
-  role: "SUPER_ADMIN" | "CO_FOUNDER" | "MEMBER";
+  role:
+    | "SUPER_ADMIN"
+    | "ADMIN"
+    | "DEVELOPER"
+    | "SEO_STRATEGIST"
+    | "SALES_MARKETING"
+    | "CREATIVE"
+    | "PRODUCT_SPECIALIST"
+    | "MEMBER";
 };
 
 export type ProjectRole = "ADMIN" | "MEMBER" | null;
@@ -83,7 +91,7 @@ export async function getProjectAccess(
   if (!project) return null;
 
   const membership = await getMembership(userId, projectId);
-  const isCompanyAdmin = role === "SUPER_ADMIN" || role === "CO_FOUNDER";
+  const isCompanyAdmin = role === "SUPER_ADMIN" || role === "ADMIN";
 
   if (!isCompanyAdmin && project.isPrivate && !membership) {
     // Do not leak the existence of private projects to non-members.
@@ -131,7 +139,7 @@ export async function requireProjectManager(
 
 /** Projects this user can list. Company-wide projects plus private memberships. */
 export async function listAccessibleProjectIds(userId: string, role: string) {
-  if (role === "SUPER_ADMIN" || role === "CO_FOUNDER") {
+  if (role === "SUPER_ADMIN" || role === "ADMIN") {
     const rows = await prisma.project.findMany({
       select: { id: true },
       orderBy: { createdAt: "desc" },

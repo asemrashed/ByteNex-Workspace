@@ -19,6 +19,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 type ProjectOption = { id: string; name: string };
 
@@ -35,6 +36,7 @@ export function NoteDetailClient({
 }) {
   const [note, setNote] = useState(initialNote);
   const [isEditing, setIsEditing] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -59,15 +61,21 @@ export function NoteDetailClient({
 
   function handleDelete() {
     if (isPending) return;
-    if (!confirm("Permanently delete this note?")) return;
+    setConfirmDeleteOpen(true);
+  }
+
+  function confirmDelete() {
+    if (isPending) return;
     setError(null);
 
     startTransition(async () => {
       try {
         await deleteNote(note.id);
+        setConfirmDeleteOpen(false);
         router.push("/notes");
         router.refresh();
       } catch (err: any) {
+        setConfirmDeleteOpen(false);
         setError(err?.message || "Failed to delete note");
       }
     });
@@ -263,6 +271,15 @@ export function NoteDetailClient({
           </form>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title="Delete Note?"
+        description={`Permanently delete "${note.title}"? This action cannot be undone.`}
+        confirmLabel="Delete Note"
+        loading={isPending}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

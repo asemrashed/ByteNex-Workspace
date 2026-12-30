@@ -30,6 +30,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 type ProjectOption = { id: string; name: string };
 
@@ -54,6 +55,7 @@ export function AssetsClient({
   const [fileFilter, setFileFilter] = useState<"" | "image" | "document">("");
   const [search, setSearch] = useState("");
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [uploadTargetType, setUploadTargetType] = useState<"GENERAL" | "PROJECT">("GENERAL");
   const [uploadProjectId, setUploadProjectId] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -146,11 +148,17 @@ export function AssetsClient({
 
   function handleDelete(assetId: string) {
     if (isPending) return;
-    if (!confirm("Delete this asset permanently?")) return;
+    setConfirmDeleteId(assetId);
+  }
+
+  function confirmDeleteAsset() {
+    if (isPending || !confirmDeleteId) return;
+    const assetId = confirmDeleteId;
     setError(null);
 
     startTransition(async () => {
       const res = await deleteAsset(assetId);
+      setConfirmDeleteId(null);
       if (res.success) {
         setAssets((prev) => prev.filter((a) => a.id !== assetId));
         router.refresh();
@@ -427,6 +435,17 @@ export function AssetsClient({
           </form>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={Boolean(confirmDeleteId)}
+        onOpenChange={(next) => {
+          if (!next) setConfirmDeleteId(null);
+        }}
+        title="Delete Asset?"
+        description="This file will be permanently removed from storage and the Assets library."
+        confirmLabel="Delete Asset"
+        loading={isPending}
+        onConfirm={confirmDeleteAsset}
+      />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   type AssetEntityType,
 } from "@/app/actions/assets";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export function EntityAssetsSection({
   entityType,
@@ -24,6 +25,7 @@ export function EntityAssetsSection({
   const [assets, setAssets] = useState<AssetDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -95,11 +97,17 @@ export function EntityAssetsSection({
 
   function handleDelete(assetId: string) {
     if (isPending) return;
-    if (!confirm("Delete this file permanently?")) return;
+    setConfirmDeleteId(assetId);
+  }
+
+  function confirmDeleteFile() {
+    if (isPending || !confirmDeleteId) return;
+    const assetId = confirmDeleteId;
     setError(null);
 
     startTransition(async () => {
       const res = await deleteAsset(assetId);
+      setConfirmDeleteId(null);
       if (res.success) {
         setAssets((prev) => prev.filter((a) => a.id !== assetId));
       } else {
@@ -210,6 +218,17 @@ export function EntityAssetsSection({
           })}
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(confirmDeleteId)}
+        onOpenChange={(next) => {
+          if (!next) setConfirmDeleteId(null);
+        }}
+        title="Delete File?"
+        description="This file will be permanently deleted and cannot be recovered."
+        confirmLabel="Delete File"
+        loading={isPending}
+        onConfirm={confirmDeleteFile}
+      />
     </div>
   );
 }

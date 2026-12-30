@@ -129,7 +129,7 @@ export async function updateTicket(ticketId: string, formData: FormData): Promis
   }
 
   // Permissions: Super Admin, Co-founder, or Creator/Assignee
-  const isCompanyAdmin = actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+  const isCompanyAdmin = actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
   const canManage = isCompanyAdmin || ticketBefore.creatorId === actor.id || ticketBefore.assigneeId === actor.id;
 
   if (!canManage) {
@@ -267,7 +267,7 @@ export async function deleteTicket(ticketId: string): Promise<void> {
     throw new AppError("TICKET_NOT_FOUND", "Ticket not found", 404);
   }
 
-  const isCompanyAdmin = actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+  const isCompanyAdmin = actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
   if (!isCompanyAdmin && ticket.creatorId !== actor.id) {
     throw new AppError("FORBIDDEN", "You do not have permission to delete this ticket", 403);
   }

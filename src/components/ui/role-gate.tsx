@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-type Role = "SUPER_ADMIN" | "CO_FOUNDER" | "MEMBER";
+import type { Role } from "@prisma/client";
 
 export function RoleGate({
   roles,

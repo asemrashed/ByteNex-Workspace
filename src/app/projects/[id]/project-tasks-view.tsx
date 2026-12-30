@@ -19,6 +19,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TaskCommentsSection } from "@/app/projects/[id]/task-comments-section";
 import { TaskAttachmentsSection } from "@/app/projects/[id]/task-attachments-section";
 import { cn } from "@/lib/utils";
@@ -89,6 +90,7 @@ export function ProjectTasksView({
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [isEditingTask, setIsEditingTask] = useState(false);
+  const [confirmDeleteTaskId, setConfirmDeleteTaskId] = useState<string | null>(null);
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<TaskStatusKey | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -188,17 +190,24 @@ export function ProjectTasksView({
 
   function handleDeleteTask(taskId: string) {
     if (isPending) return;
-    if (!confirm("Permanently delete this task and its attachments?")) return;
+    setConfirmDeleteTaskId(taskId);
+  }
+
+  function confirmDeleteTask() {
+    if (isPending || !confirmDeleteTaskId) return;
+    const taskId = confirmDeleteTaskId;
     setError(null);
 
     startTransition(async () => {
       try {
         await deleteTask(taskId);
         setLocalTasks((prev) => prev.filter((t) => t.id !== taskId));
+        setConfirmDeleteTaskId(null);
         setSelectedTask(null);
         setIsEditingTask(false);
         router.refresh();
       } catch (err: any) {
+        setConfirmDeleteTaskId(null);
         setError(err.message || "Failed to delete task");
       }
     });
@@ -784,6 +793,17 @@ export function ProjectTasksView({
           )}
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={Boolean(confirmDeleteTaskId)}
+        onOpenChange={(next) => {
+          if (!next) setConfirmDeleteTaskId(null);
+        }}
+        title="Delete Task?"
+        description="Permanently delete this task, its comments, and attached files? This cannot be undone."
+        confirmLabel="Delete Task"
+        loading={isPending}
+        onConfirm={confirmDeleteTask}
+      />
     </div>
   );
 }

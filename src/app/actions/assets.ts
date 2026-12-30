@@ -56,7 +56,7 @@ async function authorizeEntity(
       include: { recipients: { select: { userId: true } } },
     });
     if (!note) throw new AppError("NOTE_NOT_FOUND", "Note not found", 404);
-    const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+    const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
     const isAllowed =
       isAdmin ||
       note.creatorId === actor.id ||
@@ -131,7 +131,7 @@ export async function listAllAssets(filters?: {
   if (!actor) throw new AppError("UNAUTHORIZED", "You must be signed in", 401);
 
   const isCompanyAdmin =
-    actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+    actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
   const accessibleProjectIds = await listAccessibleProjectIds(
     actor.id,
     actor.role
@@ -353,7 +353,7 @@ export async function deleteAsset(
   await authorizeEntity(actor, asset.entityType, asset.entityId);
 
   const isCompanyAdmin =
-    actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+    actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
   if (!isCompanyAdmin && asset.uploadedById !== actor.id) {
     return { success: false, error: "You can only delete files you uploaded." };
   }

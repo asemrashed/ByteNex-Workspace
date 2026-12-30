@@ -10,7 +10,12 @@ datasource db {
 
 enum Role {
   SUPER_ADMIN
-  CO_FOUNDER
+  ADMIN
+  DEVELOPER
+  SEO_STRATEGIST
+  SALES_MARKETING
+  CREATIVE
+  PRODUCT_SPECIALIST
   MEMBER
 }
 
@@ -138,6 +143,7 @@ model RateLimit {
 
 model Invitation {
   id          String   @id @default(cuid())
+  name        String?
   email       String   @unique
   role        Role     @default(MEMBER)
   token       String   @unique

@@ -20,6 +20,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 type UserOption = { id: string; name: string | null; email: string };
 
@@ -40,6 +41,7 @@ export function TicketDetailClient({
   const [comments, setComments] = useState(initialComments);
   const [commentText, setCommentText] = useState("");
   const [isEditing, setIsEditing] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -64,15 +66,21 @@ export function TicketDetailClient({
 
   function handleDelete() {
     if (isPending) return;
-    if (!confirm("Permanently delete this ticket?")) return;
+    setConfirmDeleteOpen(true);
+  }
+
+  function confirmDelete() {
+    if (isPending) return;
     setError(null);
 
     startTransition(async () => {
       try {
         await deleteTicket(ticket.id);
+        setConfirmDeleteOpen(false);
         router.push("/tickets");
         router.refresh();
       } catch (err: any) {
+        setConfirmDeleteOpen(false);
         setError(err?.message || "Failed to delete ticket");
       }
     });
@@ -332,6 +340,15 @@ export function TicketDetailClient({
           </form>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title="Delete Ticket?"
+        description={`Permanently delete "${ticket.title}" and all its comments? This cannot be undone.`}
+        confirmLabel="Delete Ticket"
+        loading={isPending}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

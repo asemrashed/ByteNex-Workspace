@@ -128,7 +128,7 @@ export async function getDailyUpdates(dateStr?: string): Promise<DailyUpdateDTO[
   }
 
   const targetDate = dateStr ? new Date(dateStr) : getNormalizedTodayUTC();
-  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
 
   const updates = await prisma.dailyUpdate.findMany({
     where: {
@@ -169,7 +169,7 @@ export async function getUserDailyUpdate(
   }
 
   const targetDate = dateStr ? new Date(dateStr) : getNormalizedTodayUTC();
-  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
 
   const update = await prisma.dailyUpdate.findUnique({
     where: {

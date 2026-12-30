@@ -21,7 +21,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     // Check if the user has management permissions (company admin or project admin).
     const isMember = project.members.some(m => m.userId === user.id);
     const membership = project.members.find(m => m.userId === user.id);
-    const canManage = user.role === "SUPER_ADMIN" || user.role === "CO_FOUNDER" || membership?.role === "ADMIN";
+    const canManage = user.role === "SUPER_ADMIN" || user.role === "ADMIN" || membership?.role === "ADMIN";
 
     return (
       <div className="space-y-12">

@@ -12,6 +12,13 @@ export type Permission =
   | "note:create"
   | "audit:read";
 
+const STANDARD_MEMBER_PERMISSIONS: Permission[] = [
+  "task:create",
+  "task:assign",
+  "ticket:create",
+  "note:create",
+];
+
 const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   SUPER_ADMIN: [
     "user:manage",
@@ -25,7 +32,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "note:create",
     "audit:read",
   ],
-  CO_FOUNDER: [
+  ADMIN: [
     "user:invite",
     "project:create",
     "project:edit_any",
@@ -35,12 +42,12 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "note:create",
     "audit:read",
   ],
-  MEMBER: [
-    "task:create",
-    "task:assign",
-    "ticket:create",
-    "note:create",
-  ],
+  DEVELOPER: STANDARD_MEMBER_PERMISSIONS,
+  SEO_STRATEGIST: STANDARD_MEMBER_PERMISSIONS,
+  SALES_MARKETING: STANDARD_MEMBER_PERMISSIONS,
+  CREATIVE: STANDARD_MEMBER_PERMISSIONS,
+  PRODUCT_SPECIALIST: STANDARD_MEMBER_PERMISSIONS,
+  MEMBER: STANDARD_MEMBER_PERMISSIONS,
 };
 
 export function hasPermission(role: Role, permission: Permission): boolean {

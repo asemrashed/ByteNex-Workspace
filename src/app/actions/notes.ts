@@ -153,7 +153,7 @@ export async function updateNote(noteId: string, data: z.infer<typeof noteUpdate
   }
 
   const isCreator = noteBefore.creatorId === actor.id;
-  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
 
   if (!isCreator && !isAdmin) {
     throw new AppError("FORBIDDEN", "You do not have permission to update this note", 403);
@@ -291,7 +291,7 @@ export async function getNotes(): Promise<NoteDTO[]> {
     throw new AppError("UNAUTHORIZED", "You must be signed in", 401);
   }
 
-  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
 
   const notes = await prisma.note.findMany({
     where: isAdmin ? {} : {
@@ -351,7 +351,7 @@ export async function getNote(noteId: string): Promise<NoteDTO> {
     throw new AppError("NOTE_NOT_FOUND", "Note not found", 404);
   }
 
-  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
   const isCreator = note.creatorId === actor.id;
   const isRecipient = note.recipients.some(r => r.userId === actor.id);
 

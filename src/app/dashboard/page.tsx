@@ -81,7 +81,7 @@ export default async function DashboardPage() {
   const projectScope = { id: { in: projectIds } };
   const taskScope = { projectId: { in: projectIds } };
   const isCompanyAdmin =
-    user.role === "SUPER_ADMIN" || user.role === "CO_FOUNDER";
+    user.role === "SUPER_ADMIN" || user.role === "ADMIN";
 
   const [
     projectStatusGroups,

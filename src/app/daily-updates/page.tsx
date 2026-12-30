@@ -18,7 +18,7 @@ export default async function DailyUpdatesPage() {
     getUserDailyUpdate(actor.id),
   ]);
 
-  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+  const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
 
   return (
     <div className="space-y-6">

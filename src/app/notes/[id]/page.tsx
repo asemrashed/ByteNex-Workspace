@@ -28,7 +28,7 @@ export default async function NoteDetailPage({
       }),
     ]);
 
-    const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+    const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
     const canEdit = isAdmin || note.creatorId === actor.id;
     const canDelete = actor.role === "SUPER_ADMIN" || note.creatorId === actor.id;
 

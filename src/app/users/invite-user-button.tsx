@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { UserPlus, Copy, Check } from "lucide-react";
 import { inviteUser } from "@/app/actions/auth";
+import { ROLE_OPTIONS, isCompanyAdminRole } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +21,7 @@ import {
 export function InviteUserButton({
   currentUserRole,
 }: {
-  currentUserRole: "SUPER_ADMIN" | "CO_FOUNDER" | "MEMBER";
+  currentUserRole: string;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,10 +31,7 @@ export function InviteUserButton({
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
-  const canInvite =
-    currentUserRole === "SUPER_ADMIN" || currentUserRole === "CO_FOUNDER";
-
-  if (!canInvite) return null;
+  if (!isCompanyAdminRole(currentUserRole)) return null;
 
   function handleClose() {
     if (isPending) return;
@@ -78,7 +76,7 @@ export function InviteUserButton({
           setSuccess(null);
         }, 900);
       } catch (err: any) {
-        setError(err?.message || "Failed to send invitation");
+        setError(err?.message || "Failed to send invitation.");
       }
     });
   }
@@ -103,8 +101,8 @@ export function InviteUserButton({
           <DialogHeader>
             <DialogTitle>Invite Team Member</DialogTitle>
             <DialogDescription>
-              Send an email invitation (e.g. Gmail). Invited users can sign in with
-              Google or set a password.
+              Enter their name, email (e.g. Gmail), and role. Invited users can
+              sign in with Google or set a password.
             </DialogDescription>
           </DialogHeader>
 
@@ -143,6 +141,19 @@ export function InviteUserButton({
             )}
 
             <div className="space-y-2">
+              <Label htmlFor="invite-name">Full Name</Label>
+              <Input
+                id="invite-name"
+                name="name"
+                type="text"
+                placeholder="e.g. Adnan Hasan"
+                required
+                minLength={2}
+                maxLength={100}
+              />
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="invite-email">Email Address</Label>
               <Input
                 id="invite-email"
@@ -156,8 +167,11 @@ export function InviteUserButton({
             <div className="space-y-2">
               <Label htmlFor="invite-role">Role</Label>
               <Select id="invite-role" name="role" defaultValue="MEMBER">
-                <SelectOption value="MEMBER">Member</SelectOption>
-                <SelectOption value="CO_FOUNDER">Co-founder</SelectOption>
+                {ROLE_OPTIONS.map((opt) => (
+                  <SelectOption key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectOption>
+                ))}
                 {currentUserRole === "SUPER_ADMIN" && (
                   <SelectOption value="SUPER_ADMIN">Super Admin</SelectOption>
                 )}

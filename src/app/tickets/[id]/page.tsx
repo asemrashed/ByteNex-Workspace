@@ -24,7 +24,7 @@ export default async function TicketDetailPage({
       listUserOptions(),
     ]);
 
-    const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "CO_FOUNDER";
+    const isAdmin = actor.role === "SUPER_ADMIN" || actor.role === "ADMIN";
     const canManage =
       isAdmin || ticket.creatorId === actor.id || ticket.assigneeId === actor.id;
     const canDelete = isAdmin || ticket.creatorId === actor.id;

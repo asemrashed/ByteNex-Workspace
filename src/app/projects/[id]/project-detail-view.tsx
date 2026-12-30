@@ -26,6 +26,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 type Member = {
   userId: string;
@@ -76,6 +77,9 @@ export function ProjectDetailView({
 }: ProjectDetailProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
+  const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmRemoveUserId, setConfirmRemoveUserId] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -98,36 +102,42 @@ export function ProjectDetailView({
     });
   }
 
-  async function handleArchive() {
+  function handleArchive() {
     if (isPending) return;
-    if (!confirm("Are you sure you want to archive this project?")) return;
+    setConfirmArchiveOpen(true);
+  }
+
+  function confirmArchive() {
+    if (isPending) return;
     setError(null);
     startTransition(async () => {
       try {
         await archiveProject(project.id);
+        setConfirmArchiveOpen(false);
         router.refresh();
       } catch (err: any) {
+        setConfirmArchiveOpen(false);
         setError(err.message || "Failed to archive project");
       }
     });
   }
 
-  async function handleDeleteProject() {
+  function handleDeleteProject() {
     if (isPending) return;
-    if (
-      !confirm(
-        `Permanently delete "${project.name}" and all its tasks and project files? This cannot be undone.`
-      )
-    ) {
-      return;
-    }
+    setConfirmDeleteOpen(true);
+  }
+
+  function confirmDeleteProject() {
+    if (isPending) return;
     setError(null);
     startTransition(async () => {
       try {
         await deleteProject(project.id);
+        setConfirmDeleteOpen(false);
         router.push("/projects");
         router.refresh();
       } catch (err: any) {
+        setConfirmDeleteOpen(false);
         setError(err.message || "Failed to delete project");
       }
     });
@@ -150,16 +160,23 @@ export function ProjectDetailView({
     });
   }
 
-  async function handleRemoveMember(userId: string) {
+  function handleRemoveMember(userId: string) {
     if (isPending) return;
-    if (!confirm("Remove this member from the project?")) return;
+    setConfirmRemoveUserId(userId);
+  }
+
+  function confirmRemoveMember() {
+    if (isPending || !confirmRemoveUserId) return;
+    const userId = confirmRemoveUserId;
     setError(null);
 
     startTransition(async () => {
       try {
         await removeProjectMember(project.id, userId);
+        setConfirmRemoveUserId(null);
         router.refresh();
       } catch (err: any) {
+        setConfirmRemoveUserId(null);
         setError(err.message || "Failed to remove member");
       }
     });
@@ -424,6 +441,37 @@ export function ProjectDetailView({
           </form>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={confirmArchiveOpen}
+        onOpenChange={setConfirmArchiveOpen}
+        title="Archive Project?"
+        description={`Mark "${project.name}" as Cancelled / Archived? You can restore its status later by editing it.`}
+        confirmLabel="Archive Project"
+        loading={isPending}
+        onConfirm={confirmArchive}
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title="Delete Project Permanently?"
+        description={`Permanently delete "${project.name}" and all its tasks, comments, and project files? This cannot be undone.`}
+        confirmLabel="Delete Project"
+        loading={isPending}
+        onConfirm={confirmDeleteProject}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirmRemoveUserId)}
+        onOpenChange={(next) => {
+          if (!next) setConfirmRemoveUserId(null);
+        }}
+        title="Remove Team Member?"
+        description="Remove this member from the project? They will lose access if this project is restricted."
+        confirmLabel="Remove Member"
+        loading={isPending}
+        onConfirm={confirmRemoveMember}
+      />
     </div>
   );
 }
