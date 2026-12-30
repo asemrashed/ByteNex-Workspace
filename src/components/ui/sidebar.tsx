@@ -16,6 +16,7 @@ import {
   FolderOpen,
   Menu,
   X,
+  UserCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +31,7 @@ const LINKS = [
   { href: "/daily-updates", label: "Daily Updates", icon: CalendarDays },
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/users", label: "Users & Team", icon: Users },
+  { href: "/profile", label: "My Profile", icon: UserCircle },
 ];
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {

@@ -39,9 +39,13 @@ export async function Navbar() {
           )}
         </Link>
 
-        <span className="hidden max-w-[160px] truncate text-sm font-medium text-foreground sm:inline">
+        <Link
+          href="/profile"
+          className="hidden max-w-[160px] truncate rounded-md px-2 py-1 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:inline"
+          title="Edit Profile"
+        >
           {displayName}
-        </span>
+        </Link>
 
         <form
           action={async () => {

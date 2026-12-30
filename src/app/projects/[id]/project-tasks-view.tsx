@@ -87,7 +87,7 @@ export function ProjectTasksView({
   tasks: TaskItem[];
 }) {
   const [localTasks, setLocalTasks] = useState<TaskItem[]>(tasks);
-  const [viewMode, setViewMode] = useState<"board" | "list">("list");
+  const [viewMode, setViewMode] = useState<"board" | "list">("board");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [isEditingTask, setIsEditingTask] = useState(false);
@@ -231,19 +231,6 @@ export function ProjectTasksView({
           <div className="flex items-center rounded-lg border border-border bg-card p-0.5">
             <button
               type="button"
-              onClick={() => setViewMode("list")}
-              className={cn(
-                "flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
-                viewMode === "list"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted"
-              )}
-            >
-              <List className="h-3.5 w-3.5" />
-              List
-            </button>
-            <button
-              type="button"
               onClick={() => setViewMode("board")}
               className={cn(
                 "flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
@@ -254,6 +241,19 @@ export function ProjectTasksView({
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               Board
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={cn(
+                "flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                viewMode === "list"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted"
+              )}
+            >
+              <List className="h-3.5 w-3.5" />
+              List
             </button>
           </div>
 

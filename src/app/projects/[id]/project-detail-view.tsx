@@ -10,6 +10,7 @@ import {
   removeProjectMember,
 } from "@/app/actions/projects";
 import { EntityAssetsSection } from "@/components/ui/entity-assets-section";
+import { ProjectNotesSection } from "@/components/ui/project-notes-section";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,6 +76,7 @@ export function ProjectDetailView({
   project,
   tasks,
   allUsers,
+  currentUserId,
   canManage,
 }: ProjectDetailProps) {
   const [isEditing, setIsEditing] = useState(false);
@@ -268,6 +270,16 @@ export function ProjectDetailView({
                 entityType="PROJECT"
                 entityId={project.id}
                 title="Project Files & Images"
+              />
+            </CardContent>
+          </Card>
+
+          <Card className="border-slate-200/80 shadow-sm">
+            <CardContent className="pt-6">
+              <ProjectNotesSection
+                projectId={project.id}
+                currentUserId={currentUserId}
+                canManage={canManage}
               />
             </CardContent>
           </Card>

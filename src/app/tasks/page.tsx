@@ -15,10 +15,10 @@ export default async function TasksPage() {
     where: { projectId: { in: projectIds } },
     include: {
       project: { select: { id: true, name: true } },
-      assignee: { select: { name: true, email: true } },
+      assignee: { select: { id: true, name: true, email: true } },
     },
-    orderBy: { updatedAt: "desc" },
-    take: 100,
+    orderBy: { createdAt: "desc" },
+    take: 500,
   });
 
   return (
@@ -26,7 +26,7 @@ export default async function TasksPage() {
       <div>
         <h1 className="text-2xl font-bold text-foreground">Tasks</h1>
         <p className="text-sm text-muted-foreground">
-          All tasks across projects you can access.
+          Group and filter tasks across projects you can access.
         </p>
       </div>
 
@@ -38,6 +38,7 @@ export default async function TasksPage() {
           status: t.status,
           priority: t.priority,
           dueDate: t.dueDate ? t.dueDate.toISOString() : null,
+          createdAt: t.createdAt.toISOString(),
           project: t.project,
           assignee: t.assignee,
         }))}
