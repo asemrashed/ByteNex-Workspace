@@ -1,46 +1,44 @@
-import { getNotes } from "@/app/actions/notes";
+import { redirect } from "next/navigation";
 import Link from "next/link";
+import { Plus } from "lucide-react";
+import { getSessionUserWithRole } from "@/lib/project-access";
+import { isCompanyAdminRole } from "@/lib/roles";
+import { getNotes } from "@/app/actions/notes";
+import { NotesClient } from "./notes-client";
+
+export const dynamic = "force-dynamic";
 
 export default async function NotesPage() {
-  let notes: Awaited<ReturnType<typeof getNotes>> = [];
-  try {
-    notes = await getNotes();
-  } catch (err) {
-    // handle error
-  }
+  const actor = await getSessionUserWithRole();
+  if (!actor) redirect("/login");
+
+  const notes = await getNotes();
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Shared Notes</h1>
-          <p className="text-sm text-muted-foreground">Company and personal notes.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Shared Notes
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Company and personal notes.
+          </p>
         </div>
         <Link
           href="/notes/new"
-          className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90"
+          className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
         >
+          <Plus className="mr-1.5 h-4 w-4" />
           Create Note
         </Link>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {notes.length === 0 ? (
-          <div className="py-12 text-center text-sm text-muted-foreground col-span-full">
-            No shared notes found.
-          </div>
-        ) : (
-          notes.map((note) => (
-            <Link key={note.id} href={`/notes/${note.id}`} className="block rounded-lg border bg-card p-6 shadow-sm hover:border-primary transition-colors">
-              <h3 className="font-semibold">{note.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground line-clamp-3">{note.content}</p>
-              <div className="mt-4 text-xs text-muted-foreground">
-                {new Date(note.createdAt).toLocaleDateString()} • {note.isPrivate ? "Private" : "Shared"}
-              </div>
-            </Link>
-          ))
-        )}
-      </div>
+      <NotesClient
+        notes={notes}
+        currentUserId={actor.id}
+        isAdmin={isCompanyAdminRole(actor.role)}
+      />
     </div>
   );
 }

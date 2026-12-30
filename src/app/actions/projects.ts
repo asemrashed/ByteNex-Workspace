@@ -18,6 +18,11 @@ const projectSchema = z.object({
     .enum(["PLANNING", "ACTIVE", "ON_HOLD", "COMPLETED", "CANCELLED"])
     .default("PLANNING"),
   isPrivate: z.preprocess((val) => val === "true" || val === true, z.boolean()),
+  assigneeId: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => (v === "" ? null : v)),
 });
 
 const projectUpdateSchema = z
@@ -27,6 +32,11 @@ const projectUpdateSchema = z
     status: z
       .enum(["PLANNING", "ACTIVE", "ON_HOLD", "COMPLETED", "CANCELLED"])
       .optional(),
+    assigneeId: z
+      .string()
+      .optional()
+      .nullable()
+      .transform((v) => (v === "" ? null : v)),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "No changes supplied",
@@ -40,6 +50,8 @@ export type ProjectDTO = {
   description: string | null;
   status: "PLANNING" | "ACTIVE" | "ON_HOLD" | "COMPLETED" | "CANCELLED";
   isPrivate: boolean;
+  assigneeId: string | null;
+  assignee: { id: string; name: string | null; email: string } | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -75,6 +87,10 @@ export async function createProject(formData: FormData): Promise<ProjectDTO> {
       status: parsed.data.status,
       isPrivate: parsed.data.isPrivate,
       createdById: actor.id,
+      assigneeId: parsed.data.assigneeId || null,
+    },
+    include: {
+      assignee: { select: { id: true, name: true, email: true } },
     },
   });
 
@@ -82,6 +98,17 @@ export async function createProject(formData: FormData): Promise<ProjectDTO> {
   await prisma.projectMember.create({
     data: { projectId: project.id, userId: actor.id, role: "ADMIN" },
   });
+
+  // Ensure the assignee is also a member of the project.
+  if (parsed.data.assigneeId && parsed.data.assigneeId !== actor.id) {
+    await prisma.projectMember.upsert({
+      where: {
+        projectId_userId: { projectId: project.id, userId: parsed.data.assigneeId },
+      },
+      update: {},
+      create: { projectId: project.id, userId: parsed.data.assigneeId, role: "MEMBER" },
+    });
+  }
 
   await recordAudit(
     {
@@ -134,8 +161,24 @@ export async function updateProject(
         ? { description: parsed.data.description || null }
         : {}),
       ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
+      ...(parsed.data.assigneeId !== undefined
+        ? { assigneeId: parsed.data.assigneeId || null }
+        : {}),
+    },
+    include: {
+      assignee: { select: { id: true, name: true, email: true } },
     },
   });
+
+  if (parsed.data.assigneeId) {
+    await prisma.projectMember.upsert({
+      where: {
+        projectId_userId: { projectId, userId: parsed.data.assigneeId },
+      },
+      update: {},
+      create: { projectId, userId: parsed.data.assigneeId, role: "MEMBER" },
+    });
+  }
 
   await recordAudit(
     {
@@ -212,6 +255,8 @@ export async function listProjects(
         description: true,
         status: true,
         isPrivate: true,
+        assigneeId: true,
+        assignee: { select: { id: true, name: true, email: true } },
         createdAt: true,
         updatedAt: true,
       },
@@ -241,6 +286,8 @@ export async function getProject(projectId: string): Promise<ProjectWithMembersD
       description: true,
       status: true,
       isPrivate: true,
+      assigneeId: true,
+      assignee: { select: { id: true, name: true, email: true } },
       createdAt: true,
       updatedAt: true,
       members: {
@@ -278,6 +325,8 @@ export async function getProject(projectId: string): Promise<ProjectWithMembersD
     description: project.description,
     status: project.status,
     isPrivate: project.isPrivate,
+    assigneeId: project.assigneeId,
+    assignee: project.assignee,
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
     memberCount: project.members.length,
@@ -412,6 +461,9 @@ export async function setProjectStatus(
   const updated = await prisma.project.update({
     where: { id: projectId },
     data: { status },
+    include: {
+      assignee: { select: { id: true, name: true, email: true } },
+    },
   });
 
   await recordAudit(
@@ -446,6 +498,9 @@ export async function archiveProject(projectId: string): Promise<ProjectDTO> {
   const updated = await prisma.project.update({
     where: { id: projectId },
     data: { status: "CANCELLED" },
+    include: {
+      assignee: { select: { id: true, name: true, email: true } },
+    },
   });
 
   await recordAudit(
@@ -509,6 +564,8 @@ function toProjectDTO(project: {
     | "COMPLETED"
     | "CANCELLED";
   isPrivate: boolean;
+  assigneeId?: string | null;
+  assignee?: { id: string; name: string | null; email: string } | null;
   createdAt: Date;
   updatedAt: Date;
 }): ProjectDTO {
@@ -518,6 +575,8 @@ function toProjectDTO(project: {
     description: project.description,
     status: project.status,
     isPrivate: project.isPrivate,
+    assigneeId: project.assigneeId ?? null,
+    assignee: project.assignee ?? null,
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
   };

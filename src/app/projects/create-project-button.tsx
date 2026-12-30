@@ -18,7 +18,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
-export function CreateProjectButton() {
+type UserOption = { id: string; name: string | null; email: string };
+
+export function CreateProjectButton({ users = [] }: { users?: UserOption[] }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -56,7 +58,6 @@ export function CreateProjectButton() {
           setError(null);
           setOpen(true);
         }}
-        className="bg-[#5fb878] text-white hover:bg-[#4fa467]"
       >
         <Plus className="mr-1.5 h-4 w-4" />
         New Project
@@ -100,6 +101,23 @@ export function CreateProjectButton() {
               />
             </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="assigneeId">Assignee (Lead)</Label>
+              <select
+                id="assigneeId"
+                name="assigneeId"
+                defaultValue=""
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+              >
+                <option value="">Unassigned</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name ? `${u.name} (${u.email})` : u.email}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="status">Initial Status</Label>
@@ -128,11 +146,7 @@ export function CreateProjectButton() {
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={isPending}
-                className="bg-[#5fb878] text-white hover:bg-[#4fa467]"
-              >
+              <Button type="submit" disabled={isPending}>
                 {isPending ? "Creating..." : "Create Project"}
               </Button>
             </DialogFooter>

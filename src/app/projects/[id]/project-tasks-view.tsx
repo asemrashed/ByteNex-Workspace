@@ -2,7 +2,8 @@
 
 import { useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, LayoutGrid, List, GripVertical, Trash2 } from "lucide-react";
+import { Plus, LayoutGrid, List, GripVertical, Trash2, Edit3 } from "lucide-react";
+import { CardActionMenu } from "@/components/ui/card-action-menu";
 import { createTask, updateTask, deleteTask } from "@/app/actions/tasks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,7 +87,7 @@ export function ProjectTasksView({
   tasks: TaskItem[];
 }) {
   const [localTasks, setLocalTasks] = useState<TaskItem[]>(tasks);
-  const [viewMode, setViewMode] = useState<"board" | "list">("board");
+  const [viewMode, setViewMode] = useState<"board" | "list">("list");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [isEditingTask, setIsEditingTask] = useState(false);
@@ -227,32 +228,32 @@ export function ProjectTasksView({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
-            <button
-              type="button"
-              onClick={() => setViewMode("board")}
-              className={cn(
-                "flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
-                viewMode === "board"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:bg-slate-50"
-              )}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              Board
-            </button>
+          <div className="flex items-center rounded-lg border border-border bg-card p-0.5">
             <button
               type="button"
               onClick={() => setViewMode("list")}
               className={cn(
                 "flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
                 viewMode === "list"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:bg-slate-50"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted"
               )}
             >
               <List className="h-3.5 w-3.5" />
               List
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("board")}
+              className={cn(
+                "flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
+                viewMode === "board"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted"
+              )}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Board
             </button>
           </div>
 
@@ -344,18 +345,27 @@ export function ProjectTasksView({
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-start gap-1.5">
+                          <div className="flex items-start gap-1.5 min-w-0">
                             <GripVertical className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-300" />
-                            <p className="text-sm font-medium leading-snug text-slate-900">
+                            <p className="text-sm font-medium leading-snug text-foreground">
                               {task.title}
                             </p>
                           </div>
-                          <Badge
-                            variant={(PRIORITY_COLORS[task.priority] as any) || "outline"}
-                            className="shrink-0 text-[10px]"
-                          >
-                            {task.priority}
-                          </Badge>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Badge
+                              variant={(PRIORITY_COLORS[task.priority] as any) || "outline"}
+                              className="shrink-0 text-[10px]"
+                            >
+                              {task.priority}
+                            </Badge>
+                            <CardActionMenu
+                              onEdit={() => {
+                                setSelectedTask(task);
+                                setIsEditingTask(true);
+                              }}
+                              onDelete={() => handleDeleteTask(task.id)}
+                            />
+                          </div>
                         </div>
 
                         {task.description && (
@@ -439,17 +449,40 @@ export function ProjectTasksView({
                       : "—"}
                   </td>
                   <td className="p-3.5 text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-xs text-[#4fa467]"
-                      onClick={() => {
-                        setIsEditingTask(false);
-                        setSelectedTask(task);
-                      }}
-                    >
-                      Details
-                    </Button>
+                    <div className="flex items-center justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-xs text-primary hover:text-primary"
+                        onClick={() => {
+                          setIsEditingTask(false);
+                          setSelectedTask(task);
+                        }}
+                      >
+                        Details
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                        onClick={() => {
+                          setSelectedTask(task);
+                          setIsEditingTask(true);
+                        }}
+                      >
+                        <Edit3 className="mr-1 h-3.5 w-3.5" />
+                        Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-xs text-destructive hover:text-destructive"
+                        onClick={() => handleDeleteTask(task.id)}
+                      >
+                        <Trash2 className="mr-1 h-3.5 w-3.5" />
+                        Delete
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}

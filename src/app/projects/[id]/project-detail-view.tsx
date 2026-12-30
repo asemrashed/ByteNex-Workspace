@@ -58,6 +58,8 @@ type ProjectDetailProps = {
     description: string | null;
     status: "PLANNING" | "ACTIVE" | "ON_HOLD" | "COMPLETED" | "CANCELLED";
     isPrivate: boolean;
+    assigneeId?: string | null;
+    assignee?: { id: string; name: string | null; email: string } | null;
     createdAt: string;
     updatedAt: string;
     memberCount: number;
@@ -203,9 +205,15 @@ export function ProjectDetailView({
               {project.isPrivate ? "Restricted" : "Company-wide"}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             Created on {new Date(project.createdAt).toLocaleDateString()} ·{" "}
-            {doneCount}/{tasks.length} tasks done
+            {doneCount}/{tasks.length} tasks done ·{" "}
+            Lead:{" "}
+            <span className="font-medium text-foreground">
+              {project.assignee
+                ? project.assignee.name || project.assignee.email
+                : "Unassigned"}
+            </span>
           </p>
         </div>
 
@@ -353,15 +361,33 @@ export function ProjectDetailView({
                 maxLength={2000}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit-status">Status</Label>
-              <Select id="edit-status" name="status" defaultValue={project.status}>
-                <SelectOption value="PLANNING">Planning</SelectOption>
-                <SelectOption value="ACTIVE">Active</SelectOption>
-                <SelectOption value="ON_HOLD">On Hold</SelectOption>
-                <SelectOption value="COMPLETED">Completed</SelectOption>
-                <SelectOption value="CANCELLED">Cancelled</SelectOption>
-              </Select>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-status">Status</Label>
+                <Select id="edit-status" name="status" defaultValue={project.status}>
+                  <SelectOption value="PLANNING">Planning</SelectOption>
+                  <SelectOption value="ACTIVE">Active</SelectOption>
+                  <SelectOption value="ON_HOLD">On Hold</SelectOption>
+                  <SelectOption value="COMPLETED">Completed</SelectOption>
+                  <SelectOption value="CANCELLED">Cancelled</SelectOption>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-assignee">Assignee (Lead)</Label>
+                <select
+                  id="edit-assignee"
+                  name="assigneeId"
+                  defaultValue={project.assigneeId || ""}
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                >
+                  <option value="">Unassigned</option>
+                  {allUsers.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name ? `${u.name} (${u.email})` : u.email}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <DialogFooter>
               <Button

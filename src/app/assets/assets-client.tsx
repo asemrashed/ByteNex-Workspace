@@ -11,6 +11,8 @@ import {
   Image as ImageIcon,
   Search,
   FolderOpen,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import {
   uploadAsset,
@@ -51,6 +53,7 @@ export function AssetsClient({
   projects: ProjectOption[];
 }) {
   const [assets, setAssets] = useState<AssetDTO[]>(initialAssets);
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [entityFilter, setEntityFilter] = useState("");
   const [fileFilter, setFileFilter] = useState<"" | "image" | "document">("");
   const [search, setSearch] = useState("");
@@ -235,22 +238,112 @@ export function AssetsClient({
           <select
             value={fileFilter}
             onChange={(e) => setFileFilter(e.target.value as any)}
-            className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs"
+            className="h-8 rounded-md border border-border bg-card px-2 text-xs"
           >
             <option value="">All types</option>
             <option value="image">Images</option>
             <option value="document">Documents</option>
           </select>
+          <div className="flex items-center rounded-lg border border-border bg-card p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors ${
+                viewMode === "list"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={`flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors ${
+                viewMode === "grid"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-slate-200/80 bg-white p-14 text-center shadow-sm">
-          <FolderOpen className="mx-auto mb-3 h-10 w-10 text-slate-300" />
-          <p className="text-sm font-medium text-slate-700">No assets found</p>
-          <p className="mt-1 text-xs text-slate-400">
+        <div className="rounded-xl border border-border bg-card p-14 text-center shadow-sm">
+          <FolderOpen className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
+          <p className="text-sm font-medium text-foreground">No assets found</p>
+          <p className="mt-1 text-xs text-muted-foreground">
             Upload files or images here, or attach them directly inside any project or task.
           </p>
+        </div>
+      ) : viewMode === "list" ? (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border bg-muted/50 text-left text-xs font-semibold text-muted-foreground">
+                <th className="p-3.5">File</th>
+                <th className="p-3.5">Category</th>
+                <th className="p-3.5">Attached To</th>
+                <th className="p-3.5">Size</th>
+                <th className="p-3.5">Uploaded By</th>
+                <th className="p-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((asset) => (
+                <tr key={asset.id} className="border-b border-border last:border-0 hover:bg-muted/30">
+                  <td className="p-3.5 font-medium text-foreground">{asset.fileName}</td>
+                  <td className="p-3.5">
+                    <Badge variant="secondary" className="text-[10px]">
+                      {asset.entityType}
+                    </Badge>
+                  </td>
+                  <td className="p-3.5 text-xs text-muted-foreground">
+                    {asset.projectId ? (
+                      <Link href={`/projects/${asset.projectId}`} className="text-primary hover:underline">
+                        {asset.entityLabel}
+                      </Link>
+                    ) : (
+                      asset.entityLabel
+                    )}
+                  </td>
+                  <td className="p-3.5 text-xs text-muted-foreground">
+                    {Math.max(1, Math.round(asset.fileSize / 1024))} KB
+                  </td>
+                  <td className="p-3.5 text-xs text-muted-foreground">{asset.uploaderName}</td>
+                  <td className="p-3.5 text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={isPending}
+                        onClick={() => handleDownload(asset)}
+                        className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        <Download className="mr-1 h-3.5 w-3.5" />
+                        Download
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={isPending}
+                        onClick={() => handleDelete(asset.id)}
+                        className="h-8 px-2 text-xs text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="mr-1 h-3.5 w-3.5" />
+                        Delete
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

@@ -4,25 +4,100 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 165 18% 95%;
+    --foreground: 222.2 47% 11.2%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 222.2 47% 11.2%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
+    --popover-foreground: 222.2 47% 11.2%;
+    --primary: 137 39% 55%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 20% 94%;
+    --secondary-foreground: 222.2 47% 11.2%;
+    --muted: 210 20% 95%;
     --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
+    --accent: 137 35% 94%;
+    --accent-foreground: 137 45% 28%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214.3 25% 89%;
+    --input: 214.3 25% 87%;
+    --ring: 137 39% 55%;
     --radius: 0.5rem;
+  }
+
+  .dark {
+    --background: 222 25% 9%;
+    --foreground: 210 30% 94%;
+    --card: 222 22% 13%;
+    --card-foreground: 210 30% 94%;
+    --popover: 222 22% 13%;
+    --popover-foreground: 210 30% 94%;
+    --primary: 137 42% 48%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 18% 19%;
+    --secondary-foreground: 210 25% 92%;
+    --muted: 220 18% 18%;
+    --muted-foreground: 215 16% 66%;
+    --accent: 137 25% 20%;
+    --accent-foreground: 137 50% 80%;
+    --destructive: 0 65% 48%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 18% 22%;
+    --input: 220 18% 24%;
+    --ring: 137 42% 48%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  /* Ensure hardcoded light utility surfaces adapt cleanly in dark mode */
+  .dark .bg-white {
+    background-color: hsl(var(--card));
+  }
+  .dark .bg-white\/80,
+  .dark .bg-white\/90 {
+    background-color: hsl(var(--card) / 0.92);
+  }
+  .dark .bg-slate-50,
+  .dark .bg-slate-50\/60,
+  .dark .bg-slate-50\/70,
+  .dark .bg-slate-50\/80 {
+    background-color: hsl(var(--muted) / 0.65);
+  }
+  .dark .bg-slate-100 {
+    background-color: hsl(var(--secondary));
+  }
+  .dark .text-slate-900,
+  .dark .text-slate-800 {
+    color: hsl(var(--foreground));
+  }
+  .dark .text-slate-700,
+  .dark .text-slate-600 {
+    color: hsl(var(--muted-foreground));
+  }
+  .dark .text-slate-500,
+  .dark .text-slate-400 {
+    color: hsl(215 14% 58%);
+  }
+  .dark .border-slate-100,
+  .dark .border-slate-200,
+  .dark .border-slate-200\/80 {
+    border-color: hsl(var(--border));
+  }
+  .dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+    border-color: hsl(var(--border));
+  }
+  .dark input,
+  .dark select,
+  .dark textarea {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    border-color: hsl(var(--input));
   }
 }

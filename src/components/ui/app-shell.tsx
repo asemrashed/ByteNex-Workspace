@@ -7,14 +7,14 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!session?.user?.id) {
     return (
-      <div className="min-h-screen w-full overflow-x-hidden bg-[#f1f5f4]">
+      <div className="min-h-screen w-full overflow-x-hidden bg-background">
         {children}
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-clip bg-[#f1f5f4]">
+    <div className="flex min-h-screen w-full overflow-x-clip bg-background">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Navbar />
