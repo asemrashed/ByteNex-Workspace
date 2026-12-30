@@ -3,7 +3,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { auth } from "@/auth";
-import { AppError } from "@/lib/auth-utils";
 import { hasPermission } from "@/lib/rbac";
 import { Role } from "@prisma/client";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -16,31 +15,41 @@ const inviteSchema = z.object({
   role: z.nativeEnum(Role).default("MEMBER"),
 });
 
-export async function inviteUser(formData: FormData) {
+export type InviteUserResult =
+  | { success: true; email: string }
+  | { success: false; error: string; inviteUrl?: string };
+
+export async function inviteUser(formData: FormData): Promise<InviteUserResult> {
   const session = await auth();
   if (!session?.user?.id) {
-    throw new AppError("UNAUTHORIZED", "You must be signed in", 401);
+    return { success: false, error: "You must be signed in." };
   }
 
   const inviter = await prisma.user.findUnique({ where: { id: session.user.id } });
   if (!inviter || !inviter.isActive) {
-    throw new AppError("UNAUTHORIZED", "User not found or inactive", 401);
+    return { success: false, error: "User not found or inactive." };
   }
 
   if (!hasPermission(inviter.role, "user:invite")) {
-    throw new AppError("FORBIDDEN", "You are not allowed to invite users", 403);
+    return { success: false, error: "You are not allowed to invite users." };
   }
 
   const parsed = inviteSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
-    throw new AppError("VALIDATION_ERROR", parsed.error.errors[0]?.message || "Invalid email or role", 400);
+    return {
+      success: false,
+      error: parsed.error.errors[0]?.message || "Invalid email or role.",
+    };
   }
 
   const { email, role } = parsed.data;
 
   // Prevent privilege escalation: only SUPER_ADMIN can invite another SUPER_ADMIN
   if (role === "SUPER_ADMIN" && inviter.role !== "SUPER_ADMIN") {
-    throw new AppError("FORBIDDEN", "Only a Super Admin can invite another Super Admin", 403);
+    return {
+      success: false,
+      error: "Only a Super Admin can invite another Super Admin.",
+    };
   }
 
   const rateLimit = await checkRateLimit(
@@ -49,36 +58,28 @@ export async function inviteUser(formData: FormData) {
     60 * 60 * 1000
   );
   if (!rateLimit.success) {
-    throw new AppError(
-      "RATE_LIMITED",
-      "Too many invitations. Try again later.",
-      429
-    );
+    return {
+      success: false,
+      error: "Too many invitations sent recently. Please try again later.",
+    };
   }
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    throw new AppError(
-      "CONFLICT",
-      "A user with this email already exists",
-      409
-    );
-  }
-
-  const existingInvite = await prisma.invitation.findUnique({ where: { email } });
-  if (existingInvite) {
-    throw new AppError(
-      "CONFLICT",
-      "An invitation has already been sent to this email",
-      409
-    );
+    return {
+      success: false,
+      error: "A user with this email already exists in the workspace.",
+    };
   }
 
   const token = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-  const invitation = await prisma.invitation.create({
-    data: { email, role, token, expiresAt, invitedById: inviter.id },
+  // If already invited, refresh token & expiry so admins can resend cleanly.
+  const invitation = await prisma.invitation.upsert({
+    where: { email },
+    update: { role, token, expiresAt, invitedById: inviter.id },
+    create: { email, role, token, expiresAt, invitedById: inviter.id },
   });
 
   const inviteUrl = `${env.NEXT_PUBLIC_APP_URL}/accept-invitation?token=${token}`;
@@ -101,12 +102,16 @@ export async function inviteUser(formData: FormData) {
   );
 
   if (!emailResult.success) {
+    const reason =
+      emailResult.error instanceof Error
+        ? emailResult.error.message
+        : "SMTP delivery failed";
     console.error(`[auth] Failed to send invitation email to ${email}:`, emailResult.error);
-    throw new AppError(
-      "EMAIL_FAILED",
-      "Invitation created, but email delivery failed. Check SMTP settings and retry.",
-      500
-    );
+    return {
+      success: false,
+      error: `Invitation saved, but email failed to send: ${reason}. You can copy the invite link below or check Vercel SMTP settings.`,
+      inviteUrl,
+    };
   }
 
   return { success: true, email };

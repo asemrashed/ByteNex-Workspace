@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { UserPlus } from "lucide-react";
+import { UserPlus, Copy, Check } from "lucide-react";
 import { inviteUser } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,8 @@ export function InviteUserButton({
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -37,13 +39,24 @@ export function InviteUserButton({
     if (isPending) return;
     setOpen(false);
     setError(null);
+    setFallbackUrl(null);
     setSuccess(null);
+    setCopied(false);
+  }
+
+  function handleCopyLink() {
+    if (!fallbackUrl) return;
+    navigator.clipboard.writeText(fallbackUrl).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (isPending) return;
     setError(null);
+    setFallbackUrl(null);
     setSuccess(null);
     const form = e.currentTarget;
     const formData = new FormData(form);
@@ -51,13 +64,19 @@ export function InviteUserButton({
     startTransition(async () => {
       try {
         const res = await inviteUser(formData);
+        if (!res.success) {
+          setError(res.error);
+          if (res.inviteUrl) setFallbackUrl(res.inviteUrl);
+          router.refresh();
+          return;
+        }
         setSuccess(`Invitation sent to ${res.email}`);
         form.reset();
         router.refresh();
         setTimeout(() => {
           setOpen(false);
           setSuccess(null);
-        }, 800);
+        }, 900);
       } catch (err: any) {
         setError(err?.message || "Failed to send invitation");
       }
@@ -69,6 +88,7 @@ export function InviteUserButton({
       <Button
         onClick={() => {
           setError(null);
+          setFallbackUrl(null);
           setSuccess(null);
           setOpen(true);
         }}
@@ -79,7 +99,7 @@ export function InviteUserButton({
       </Button>
 
       <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : handleClose())}>
-        <DialogContent>
+        <DialogContent onClose={handleClose}>
           <DialogHeader>
             <DialogTitle>Invite Team Member</DialogTitle>
             <DialogDescription>
@@ -90,8 +110,30 @@ export function InviteUserButton({
 
           <form onSubmit={handleSubmit} className="space-y-4 py-2">
             {error && (
-              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-                {error}
+              <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                <p>{error}</p>
+                {fallbackUrl && (
+                  <div className="flex items-center gap-2 pt-1">
+                    <input
+                      readOnly
+                      value={fallbackUrl}
+                      className="min-w-0 flex-1 rounded border border-destructive/30 bg-white px-2 py-1 font-mono text-xs text-slate-800"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleCopyLink}
+                      className="shrink-0 bg-white text-slate-700"
+                    >
+                      {copied ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
             {success && (
