@@ -99,6 +99,7 @@ export function TaskAttachmentsSection({ taskId }: TaskAttachmentsSectionProps) 
     const result = await getAttachmentDownloadUrl(attachment.id);
     if (result.success) {
       setPreviewFile({
+        id: attachment.id,
         fileName: attachment.fileName,
         fileType: attachment.mimeType,
         url: result.url,

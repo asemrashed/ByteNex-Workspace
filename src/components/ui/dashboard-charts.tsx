@@ -1,19 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 
-export type GrowthPoint = {
-  label: string;
-  planned: number;
-  actual: number;
+export type ChartTaskEvent = {
+  createdAt: string;
+  updatedAt: string;
+  status: string;
 };
 
-export type ActivityDay = {
-  date: string; // YYYY-MM-DD
-  label: string;
-  count: number;
-};
+type RangeMode = "weekly" | "monthly" | "yearly";
+
+const MONTH_NAMES = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+function getLastMonthValue(): string {
+  const now = new Date();
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function getMonthOptions(): { value: string; label: string }[] {
+  const now = new Date();
+  const list: { value: string; label: string }[] = [];
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const value = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    list.push({ value, label: `${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}` });
+  }
+  return list;
+}
 
 function buildSmoothPath(points: { x: number; y: number }[]): string {
   if (points.length === 0) return "";
@@ -28,49 +46,124 @@ function buildSmoothPath(points: { x: number; y: number }[]): string {
   return d;
 }
 
+function RangeSelector({
+  mode,
+  setMode,
+  selectedMonth,
+  setSelectedMonth,
+  monthOptions,
+}: {
+  mode: RangeMode;
+  setMode: (m: RangeMode) => void;
+  selectedMonth: string;
+  setSelectedMonth: (m: string) => void;
+  monthOptions: { value: string; label: string }[];
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {mode === "monthly" && (
+        <select
+          aria-label="Select month"
+          value={selectedMonth}
+          onChange={(e) => setSelectedMonth(e.target.value)}
+          className="h-7 rounded-md border border-border bg-background px-2 text-[11px] text-foreground"
+        >
+          {monthOptions.map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      )}
+      <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5 text-[11px]">
+        {(["weekly", "monthly", "yearly"] as const).map((r) => (
+          <button
+            key={r}
+            type="button"
+            onClick={() => setMode(r)}
+            className={cn(
+              "rounded-md px-2 py-1 font-medium capitalize transition-colors",
+              mode === r
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {r === "weekly" ? "Week" : r === "monthly" ? "Month" : "Year"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
- * Dual-line smooth Company Growth chart matching the user's 1st reference image:
- * - Purple line: Planned (cumulative tasks)
- * - Coral-orange line: Actual (completed tasks)
- * - Vertical dashed line + hollow circles + floating pill labels at latest point
+ * Dual-line smooth Company Growth chart:
+ * - Default: Current Week (7 days)
+ * - Month: All days of selected month (default: last month)
+ * - Year: All 12 months
  */
-export function CompanyGrowthChart({ data }: { data: GrowthPoint[] }) {
-  const safeData =
-    data.length >= 2
-      ? data
-      : [
-          { label: "Start", planned: 0, actual: 0 },
-          ...(data.length === 1 ? data : [{ label: "Today", planned: 0, actual: 0 }]),
-        ];
+export function CompanyGrowthChart({ tasks }: { tasks: ChartTaskEvent[] }) {
+  const monthOptions = useMemo(() => getMonthOptions(), []);
+  const [mode, setMode] = useState<RangeMode>("weekly");
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getLastMonthValue());
+
+  const data = useMemo(() => {
+    const now = new Date();
+    const points: { label: string; planned: number; actual: number }[] = [];
+
+    if (mode === "weekly") {
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i, 23, 59, 59));
+        points.push({
+          label: d.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+          planned: tasks.filter((t) => new Date(t.createdAt) <= d).length,
+          actual: tasks.filter((t) => t.status === "DONE" && new Date(t.updatedAt) <= d).length,
+        });
+      }
+    } else if (mode === "monthly") {
+      const [y, m] = selectedMonth.split("-").map(Number);
+      const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      for (let day = 1; day <= daysInMonth; day++) {
+        const d = new Date(Date.UTC(y, m - 1, day, 23, 59, 59));
+        points.push({
+          label: day === 1 || day % 5 === 0 || day === daysInMonth ? String(day) : "",
+          planned: tasks.filter((t) => new Date(t.createdAt) <= d).length,
+          actual: tasks.filter((t) => t.status === "DONE" && new Date(t.updatedAt) <= d).length,
+        });
+      }
+    } else {
+      for (let i = 11; i >= 0; i--) {
+        const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i + 1, 0, 23, 59, 59));
+        points.push({
+          label: MONTH_NAMES[end.getUTCMonth()],
+          planned: tasks.filter((t) => new Date(t.createdAt) <= end).length,
+          actual: tasks.filter((t) => t.status === "DONE" && new Date(t.updatedAt) <= end).length,
+        });
+      }
+    }
+    return points;
+  }, [tasks, mode, selectedMonth]);
 
   const width = 460;
   const height = 210;
-  const padL = 20;
+  const padL = 18;
   const padR = 72;
   const padT = 36;
   const padB = 28;
-
-  const maxVal = Math.max(
-    1,
-    ...safeData.flatMap((d) => [d.planned, d.actual])
-  );
-
+  const maxVal = Math.max(1, ...data.flatMap((d) => [d.planned, d.actual]));
   const innerW = width - padL - padR;
   const innerH = height - padT - padB;
 
-  const mapX = (i: number) =>
-    padL + (i / Math.max(1, safeData.length - 1)) * innerW;
+  const mapX = (i: number) => padL + (i / Math.max(1, data.length - 1)) * innerW;
   const mapY = (v: number) => padT + innerH - (v / maxVal) * innerH;
 
-  const plannedPts = safeData.map((d, i) => ({ x: mapX(i), y: mapY(d.planned) }));
-  const actualPts = safeData.map((d, i) => ({ x: mapX(i), y: mapY(d.actual) }));
-
+  const plannedPts = data.map((d, i) => ({ x: mapX(i), y: mapY(d.planned) }));
+  const actualPts = data.map((d, i) => ({ x: mapX(i), y: mapY(d.actual) }));
   const lastPlanned = plannedPts[plannedPts.length - 1];
   const lastActual = actualPts[actualPts.length - 1];
-  const latest = safeData[safeData.length - 1];
+  const latest = data[data.length - 1];
 
-  // Prevent floating pills from overlapping vertically
-  let plannedLabelY = lastPlanned.y - 22;
+  let plannedLabelY = lastPlanned.y - 24;
   let actualLabelY = lastActual.y + 8;
   if (Math.abs(lastPlanned.y - lastActual.y) < 30) {
     plannedLabelY = Math.min(lastPlanned.y, lastActual.y) - 28;
@@ -82,56 +175,41 @@ export function CompanyGrowthChart({ data }: { data: GrowthPoint[] }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-foreground">Company Growth</h2>
-          <p className="text-[11px] text-muted-foreground">
-            Planned vs. actual project progress
-          </p>
+          <div className="mt-0.5 flex items-center gap-3 text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-[#9b51e0]" /> Plan
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-[#f05a37]" /> Actual
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-3 text-[11px]">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#9b51e0]" />
-            Plan
-          </span>
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#f05a37]" />
-            Actual
-          </span>
-        </div>
+
+        <RangeSelector
+          mode={mode}
+          setMode={setMode}
+          selectedMonth={selectedMonth}
+          setSelectedMonth={setSelectedMonth}
+          monthOptions={monthOptions}
+        />
       </div>
 
       <div className="w-full overflow-hidden">
         <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full">
-          {/* Subtle grid lines */}
-          {[0, 0.25, 0.5, 0.75, 1].map((t) => {
-            const y = padT + innerH * t;
-            return (
-              <line
-                key={t}
-                x1={padL}
-                x2={width - padR}
-                y1={y}
-                y2={y}
-                stroke="hsl(var(--border))"
-                strokeWidth="1"
-                strokeDasharray="3 4"
-                opacity={0.7}
-              />
-            );
-          })}
-          {safeData.map((_, i) => (
+          {[0, 0.25, 0.5, 0.75, 1].map((t) => (
             <line
-              key={i}
-              x1={mapX(i)}
-              x2={mapX(i)}
-              y1={padT}
-              y2={height - padB}
+              key={t}
+              x1={padL}
+              x2={width - padR}
+              y1={padT + innerH * t}
+              y2={padT + innerH * t}
               stroke="hsl(var(--border))"
               strokeWidth="1"
               strokeDasharray="3 4"
-              opacity={0.45}
+              opacity={0.7}
             />
           ))}
 
-          {/* Latest vertical dashed marker */}
           <line
             x1={lastPlanned.x}
             x2={lastPlanned.x}
@@ -140,89 +218,42 @@ export function CompanyGrowthChart({ data }: { data: GrowthPoint[] }) {
             stroke="hsl(var(--foreground))"
             strokeWidth="1.2"
             strokeDasharray="4 4"
-            opacity={0.5}
+            opacity={0.45}
           />
 
-          {/* Smooth curves */}
-          <path
-            d={buildSmoothPath(plannedPts)}
-            fill="none"
-            stroke="#9b51e0"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-          />
-          <path
-            d={buildSmoothPath(actualPts)}
-            fill="none"
-            stroke="#f05a37"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-          />
+          <path d={buildSmoothPath(plannedPts)} fill="none" stroke="#9b51e0" strokeWidth="2.8" strokeLinecap="round" />
+          <path d={buildSmoothPath(actualPts)} fill="none" stroke="#f05a37" strokeWidth="2.8" strokeLinecap="round" />
 
-          {/* Hollow white dots at latest point */}
-          <circle
-            cx={lastPlanned.x}
-            cy={lastPlanned.y}
-            r="6"
-            fill="hsl(var(--card))"
-            stroke="#9b51e0"
-            strokeWidth="3"
-          />
-          <circle
-            cx={lastActual.x}
-            cy={lastActual.y}
-            r="6"
-            fill="hsl(var(--card))"
-            stroke="#f05a37"
-            strokeWidth="3"
-          />
+          <circle cx={lastPlanned.x} cy={lastPlanned.y} r="6" fill="hsl(var(--card))" stroke="#9b51e0" strokeWidth="3" />
+          <circle cx={lastActual.x} cy={lastActual.y} r="6" fill="hsl(var(--card))" stroke="#f05a37" strokeWidth="3" />
 
-          {/* Floating pill badges */}
-          <g transform={`translate(${lastPlanned.x - 24}, ${Math.max(2, plannedLabelY)})`}>
+          <g transform={`translate(${lastPlanned.x - 26}, ${Math.max(2, plannedLabelY)})`}>
             <rect width="58" height="22" rx="11" fill="#9b51e0" />
-            <text
-              x="29"
-              y="14.5"
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight="700"
-              fill="#ffffff"
-            >
+            <text x="29" y="14.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="#ffffff">
               {latest.planned}
             </text>
           </g>
-          <g
-            transform={`translate(${lastActual.x - 24}, ${Math.min(
-              height - padB - 14,
-              actualLabelY
-            )})`}
-          >
+          <g transform={`translate(${lastActual.x - 26}, ${Math.min(height - padB - 14, actualLabelY)})`}>
             <rect width="58" height="22" rx="11" fill="#f05a37" />
-            <text
-              x="29"
-              y="14.5"
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight="700"
-              fill="#ffffff"
-            >
+            <text x="29" y="14.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="#ffffff">
               {latest.actual}
             </text>
           </g>
 
-          {/* X-axis labels */}
-          {safeData.map((d, i) => (
-            <text
-              key={d.label + i}
-              x={mapX(i)}
-              y={height - 8}
-              textAnchor="middle"
-              fontSize="9.5"
-              fill="hsl(var(--muted-foreground))"
-            >
-              {d.label}
-            </text>
-          ))}
+          {data.map((d, i) =>
+            d.label ? (
+              <text
+                key={`${d.label}-${i}`}
+                x={mapX(i)}
+                y={height - 8}
+                textAnchor="middle"
+                fontSize="9.5"
+                fill="hsl(var(--muted-foreground))"
+              >
+                {d.label}
+              </text>
+            ) : null
+          )}
         </svg>
       </div>
     </section>
@@ -238,20 +269,88 @@ function getHeatColor(count: number): string {
 }
 
 /**
- * GitHub-style Activity Heatmap matching the user's 2nd reference image:
- * - Weekly (default) and Monthly toggle
- * - Rounded square orange intensity ramp
+ * GitHub-style Activity Heatmap:
+ * - Week (default): 7 boxes (1 row, current 7 days)
+ * - Month: days of selected month (default: last month) in 7 cols (4-5 rows)
+ * - Year: 12 months in 2 rows of 6
  */
 export function ActivityHeatmapChart({
-  weeklyDays,
-  monthlyDays,
+  activityTimestamps,
 }: {
-  weeklyDays: ActivityDay[];
-  monthlyDays: ActivityDay[];
+  activityTimestamps: string[];
 }) {
-  const [mode, setMode] = useState<"weekly" | "monthly">("weekly");
-  const days = mode === "weekly" ? weeklyDays : monthlyDays;
-  const totalCount = days.reduce((s, d) => s + d.count, 0);
+  const monthOptions = useMemo(() => getMonthOptions(), []);
+  const [mode, setMode] = useState<RangeMode>("weekly");
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getLastMonthValue());
+
+  const dayCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const ts of activityTimestamps) {
+      const k = ts.slice(0, 10);
+      map.set(k, (map.get(k) ?? 0) + 1);
+    }
+    return map;
+  }, [activityTimestamps]);
+
+  const monthCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const ts of activityTimestamps) {
+      const k = ts.slice(0, 7);
+      map.set(k, (map.get(k) ?? 0) + 1);
+    }
+    return map;
+  }, [activityTimestamps]);
+
+  const cells = useMemo(() => {
+    const now = new Date();
+    if (mode === "weekly") {
+      const list: { key: string; label: string; shortLabel: string; count: number }[] = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
+        const key = d.toISOString().slice(0, 10);
+        list.push({
+          key,
+          label: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }),
+          shortLabel: d.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+          count: dayCounts.get(key) ?? 0,
+        });
+      }
+      return list;
+    }
+
+    if (mode === "monthly") {
+      const [y, m] = selectedMonth.split("-").map(Number);
+      const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const list: { key: string; label: string; shortLabel: string; count: number }[] = [];
+      for (let day = 1; day <= daysInMonth; day++) {
+        const d = new Date(Date.UTC(y, m - 1, day));
+        const key = d.toISOString().slice(0, 10);
+        list.push({
+          key,
+          label: d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }),
+          shortLabel: String(day),
+          count: dayCounts.get(key) ?? 0,
+        });
+      }
+      return list;
+    }
+
+    // Yearly: 12 months in 2 rows of 6
+    const list: { key: string; label: string; shortLabel: string; count: number }[] = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+      list.push({
+        key,
+        label: `${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`,
+        shortLabel: MONTH_NAMES[d.getUTCMonth()],
+        count: monthCounts.get(key) ?? 0,
+      });
+    }
+    return list;
+  }, [mode, selectedMonth, dayCounts, monthCounts]);
+
+  const totalCount = cells.reduce((s, c) => s + c.count, 0);
 
   return (
     <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
@@ -259,71 +358,70 @@ export function ActivityHeatmapChart({
         <div>
           <h2 className="text-sm font-semibold text-foreground">Activity Chart</h2>
           <p className="text-[11px] text-muted-foreground">
-            {totalCount} action{totalCount === 1 ? "" : "s"} in{" "}
-            {mode === "weekly" ? "last 5 weeks" : "last 12 months"}
+            {totalCount} action{totalCount === 1 ? "" : "s"} ·{" "}
+            {mode === "weekly"
+              ? "current week (7 days)"
+              : mode === "monthly"
+                ? monthOptions.find((o) => o.value === selectedMonth)?.label || selectedMonth
+                : "last 12 months"}
           </p>
         </div>
 
-        <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5 text-[11px]">
-          <button
-            type="button"
-            onClick={() => setMode("weekly")}
-            className={cn(
-              "rounded-md px-2.5 py-1 font-medium transition-colors",
-              mode === "weekly"
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            Weekly
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("monthly")}
-            className={cn(
-              "rounded-md px-2.5 py-1 font-medium transition-colors",
-              mode === "monthly"
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            Monthly
-          </button>
-        </div>
+        <RangeSelector
+          mode={mode}
+          setMode={setMode}
+          selectedMonth={selectedMonth}
+          setSelectedMonth={setSelectedMonth}
+          monthOptions={monthOptions}
+        />
       </div>
 
-      {/* Rounded square heatmap grid */}
+      {/* Grid: Week = 7 cols (1 row), Month = 7 cols (4–5 rows), Year = 6 cols (2 rows) */}
       <div
         className={cn(
-          "grid gap-1.5 sm:gap-2",
-          mode === "weekly" ? "grid-cols-7" : "grid-cols-6 sm:grid-cols-12"
+          "grid gap-2",
+          mode === "yearly" ? "grid-cols-6" : "grid-cols-7"
         )}
       >
-        {days.map((d) => (
+        {cells.map((c) => (
           <div
-            key={d.date}
-            title={`${d.label}: ${d.count} activit${d.count === 1 ? "y" : "ies"}`}
+            key={c.key}
+            title={`${c.label}: ${c.count} activit${c.count === 1 ? "y" : "ies"}`}
             className={cn(
-              "aspect-square w-full rounded-md transition-transform hover:scale-105",
-              getHeatColor(d.count)
+              "flex flex-col items-center justify-center rounded-lg border border-transparent transition-transform hover:scale-105",
+              mode === "weekly"
+                ? "aspect-square"
+                : mode === "monthly"
+                  ? "aspect-square"
+                  : "h-16",
+              getHeatColor(c.count)
             )}
-          />
+          >
+            <span
+              className={cn(
+                "font-medium",
+                mode === "monthly" ? "text-[10px]" : "text-[11px]",
+                c.count > 0 ? "text-white drop-shadow-sm" : "text-muted-foreground"
+              )}
+            >
+              {c.shortLabel}
+            </span>
+            {mode !== "monthly" && (
+              <span
+                className={cn(
+                  "text-[10px] font-bold tabular-nums",
+                  c.count > 0 ? "text-white/95" : "text-muted-foreground/60"
+                )}
+              >
+                {c.count}
+              </span>
+            )}
+          </div>
         ))}
       </div>
 
-      {/* Bottom labels for Monthly mode */}
-      {mode === "monthly" && (
-        <div className="mt-2 grid grid-cols-6 gap-1 text-center text-[9px] text-muted-foreground sm:grid-cols-12">
-          {days.map((d) => (
-            <span key={d.date} className="truncate">
-              {d.label}
-            </span>
-          ))}
-        </div>
-      )}
-
       {/* Legend */}
-      <div className="mt-3 flex items-center justify-end gap-1.5 text-[10px] text-muted-foreground">
+      <div className="mt-4 flex items-center justify-end gap-1.5 text-[10px] text-muted-foreground">
         <span>Less</span>
         <span className="h-3 w-3 rounded-sm bg-muted" />
         <span className="h-3 w-3 rounded-sm bg-orange-200 dark:bg-orange-900/60" />

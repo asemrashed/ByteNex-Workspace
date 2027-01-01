@@ -17,6 +17,7 @@ import {
 import { FilePreviewModal, type PreviewFileInfo } from "@/components/ui/file-preview-modal";
 import {
   uploadAsset,
+  addLinkAsset,
   getAssetDownloadUrl,
   deleteAsset,
   type AssetDTO,
@@ -59,6 +60,10 @@ export function AssetsClient({
   const [fileFilter, setFileFilter] = useState<"" | "image" | "document">("");
   const [search, setSearch] = useState("");
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [uploadMode, setUploadMode] = useState<"file" | "link">("file");
+  const [linkKind, setLinkKind] = useState<"video" | "image" | "pdf">("video");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkName, setLinkName] = useState("");
   const [previewFile, setPreviewFile] = useState<PreviewFileInfo | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [uploadTargetType, setUploadTargetType] = useState<"GENERAL" | "PROJECT">("GENERAL");
@@ -86,6 +91,52 @@ export function AssetsClient({
     e.preventDefault();
     if (isPending) return;
     setError(null);
+
+    if (uploadMode === "link") {
+      if (!linkUrl.trim()) {
+        setError("Please enter a valid URL.");
+        return;
+      }
+      const entityType =
+        uploadTargetType === "PROJECT" && uploadProjectId ? "PROJECT" : "GENERAL";
+      const entityId =
+        uploadTargetType === "PROJECT" && uploadProjectId
+          ? uploadProjectId
+          : "workspace";
+
+      startTransition(async () => {
+        try {
+          const res = await addLinkAsset({
+            entityType,
+            entityId,
+            url: linkUrl,
+            fileName: linkName,
+            kind: linkKind,
+          });
+          if (!res.success) {
+            setError(res.error);
+            return;
+          }
+          const project =
+            uploadTargetType === "PROJECT"
+              ? projects.find((p) => p.id === uploadProjectId)
+              : null;
+          setAssets((prev) => [
+            { ...res.asset, entityLabel: project ? project.name : "General" },
+            ...prev,
+          ]);
+          setIsUploadOpen(false);
+          setLinkUrl("");
+          setLinkName("");
+          setUploadTargetType("GENERAL");
+          setUploadProjectId("");
+          router.refresh();
+        } catch (err: any) {
+          setError(err?.message || "Failed to add link");
+        }
+      });
+      return;
+    }
 
     const file = fileRef.current?.files?.[0];
     if (!file) {
@@ -136,6 +187,7 @@ export function AssetsClient({
     setError(null);
     if (asset.previewUrl) {
       setPreviewFile({
+        id: asset.id,
         fileName: asset.fileName,
         fileType: asset.fileType,
         url: asset.previewUrl,
@@ -146,6 +198,7 @@ export function AssetsClient({
       const res = await getAssetDownloadUrl(asset.id);
       if (res.success) {
         setPreviewFile({
+          id: asset.id,
           fileName: asset.fileName,
           fileType: asset.fileType,
           url: res.url,
@@ -483,10 +536,37 @@ export function AssetsClient({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Upload Asset</DialogTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2 pr-4">
+              <DialogTitle>Add Asset</DialogTitle>
+              <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setUploadMode("file")}
+                  className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                    uploadMode === "file"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Upload File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUploadMode("link")}
+                  className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                    uploadMode === "link"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Add Link
+                </button>
+              </div>
+            </div>
             <DialogDescription>
-              Upload images or documents (max 10 MB). Supported: JPG, PNG, GIF, WEBP,
-              PDF, TXT, MD.
+              {uploadMode === "file"
+                ? "Upload images or documents (max 10 MB). Supported: JPG, PNG, GIF, WEBP, PDF, TXT, MD."
+                : "Attach a Video (Google Drive / YouTube / direct MP4), Image, or PDF link."}
             </DialogDescription>
           </DialogHeader>
 
@@ -532,17 +612,61 @@ export function AssetsClient({
               </div>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor="asset-file">File or Image</Label>
-              <input
-                ref={fileRef}
-                id="asset-file"
-                type="file"
-                required
-                accept="image/*,video/mp4,video/webm,video/quicktime,application/pdf,.txt,.md"
-                className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-200"
-              />
-            </div>
+            {uploadMode === "file" ? (
+              <div className="space-y-2">
+                <Label htmlFor="asset-file">File or Image</Label>
+                <input
+                  ref={fileRef}
+                  id="asset-file"
+                  type="file"
+                  required
+                  accept="image/*,application/pdf,.txt,.md"
+                  className="block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1 file:text-xs file:font-medium file:text-foreground hover:file:bg-muted/80"
+                />
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="asset-link-kind">Type</Label>
+                    <select
+                      id="asset-link-kind"
+                      value={linkKind}
+                      onChange={(e) =>
+                        setLinkKind(e.target.value as "video" | "image" | "pdf")
+                      }
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+                    >
+                      <option value="video">Video URL</option>
+                      <option value="image">Image URL</option>
+                      <option value="pdf">PDF URL</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="asset-link-name">Title</Label>
+                    <Input
+                      id="asset-link-name"
+                      type="text"
+                      required
+                      value={linkName}
+                      onChange={(e) => setLinkName(e.target.value)}
+                      placeholder="e.g. Promo Video"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="asset-link-url">URL (Google Drive / YouTube / Direct)</Label>
+                  <Input
+                    id="asset-link-url"
+                    type="url"
+                    required
+                    value={linkUrl}
+                    onChange={(e) => setLinkUrl(e.target.value)}
+                    placeholder="https://drive.google.com/file/d/..."
+                  />
+                </div>
+              </div>
+            )}
 
             <DialogFooter>
               <Button
@@ -556,9 +680,12 @@ export function AssetsClient({
               <Button
                 type="submit"
                 disabled={isPending}
-                className="bg-[#5fb878] text-white hover:bg-[#4fa467]"
               >
-                {isPending ? "Uploading..." : "Upload"}
+                {isPending
+                  ? "Saving..."
+                  : uploadMode === "link"
+                    ? "Save Link"
+                    : "Upload"}
               </Button>
             </DialogFooter>
           </form>

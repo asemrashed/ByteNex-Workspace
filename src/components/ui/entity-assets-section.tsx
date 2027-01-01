@@ -110,6 +110,7 @@ export function EntityAssetsSection({
     setError(null);
     if (asset.previewUrl) {
       setPreviewFile({
+        id: asset.id,
         fileName: asset.fileName,
         fileType: asset.fileType,
         url: asset.previewUrl,
@@ -120,6 +121,7 @@ export function EntityAssetsSection({
       const res = await getAssetDownloadUrl(asset.id);
       if (res.success) {
         setPreviewFile({
+          id: asset.id,
           fileName: asset.fileName,
           fileType: asset.fileType,
           url: res.url,
