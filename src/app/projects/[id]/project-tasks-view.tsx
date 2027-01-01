@@ -121,6 +121,22 @@ const PRIORITY_COLORS: Record<string, string> = {
   URGENT: "destructive",
 };
 
+/**
+ * Sync the HTML `checked` attribute on each <input type="checkbox"> with its
+ * parent <li data-type="taskItem" data-checked="true|false"> so view mode
+ * always renders and toggles checkboxes accurately.
+ */
+function hydrateChecklistHtml(html: string): string {
+  return html.replace(
+    /(<li[^>]*data-type=["']taskItem["'][^>]*data-checked=["'](true|false)["'][^>]*>[\s\S]*?<input\b[^>]*type=["']checkbox["'])([^>]*>)/gi,
+    (_full, before, checkedVal, after) => {
+      const cleanedAfter = after.replace(/\s*checked(?:=["'][^"']*["'])?/gi, "");
+      const checkedAttr = checkedVal === "true" ? ' checked=""' : "";
+      return `${before}${checkedAttr}${cleanedAfter}`;
+    }
+  );
+}
+
 /** Extract checklist count from Tiptap HTML */
 function getChecklistStats(html: string | null): { total: number; done: number } {
   if (!html) return { total: 0, done: 0 };
@@ -1118,7 +1134,9 @@ export function ProjectTasksView({
                             if (idx >= 0) handleToggleChecklistItem(selectedTask, idx);
                           }
                         }}
-                        dangerouslySetInnerHTML={{ __html: selectedTask.description }}
+                        dangerouslySetInnerHTML={{
+                          __html: hydrateChecklistHtml(selectedTask.description),
+                        }}
                       />
                     </div>
                   );

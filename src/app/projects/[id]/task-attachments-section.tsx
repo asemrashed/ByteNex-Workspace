@@ -12,7 +12,7 @@ import {
 } from "@/app/actions/task-attachments";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Paperclip, Download, Trash2, Eye } from "lucide-react";
+import { Paperclip, Download, Trash2 } from "lucide-react";
 import { FilePreviewModal, type PreviewFileInfo } from "@/components/ui/file-preview-modal";
 
 type TaskAttachmentsSectionProps = {
@@ -171,9 +171,14 @@ export function TaskAttachmentsSection({ taskId }: TaskAttachmentsSectionProps) 
                       ? "PDF"
                       : "FILE"}
                 </Badge>
-                <span className="truncate text-xs font-medium text-slate-800">
+                <button
+                  type="button"
+                  onClick={() => handleView(att)}
+                  className="truncate text-left text-xs font-medium text-primary hover:underline"
+                  title={`View ${att.fileName}`}
+                >
                   {att.fileName}
-                </span>
+                </button>
                 {att.fileSize > 0 && (
                   <span className="shrink-0 text-[11px] text-slate-400">
                     ({Math.max(1, Math.round(att.fileSize / 1024))} KB)
@@ -181,17 +186,6 @@ export function TaskAttachmentsSection({ taskId }: TaskAttachmentsSectionProps) 
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 text-primary hover:text-primary"
-                  disabled={isPending}
-                  onClick={() => handleView(att)}
-                  title="View"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                </Button>
                 <Button
                   type="button"
                   variant="ghost"

@@ -13,7 +13,6 @@ import {
   FolderOpen,
   LayoutGrid,
   List,
-  Eye,
 } from "lucide-react";
 import { FilePreviewModal, type PreviewFileInfo } from "@/components/ui/file-preview-modal";
 import {
@@ -322,7 +321,15 @@ export function AssetsClient({
             <tbody>
               {filtered.map((asset) => (
                 <tr key={asset.id} className="border-b border-border last:border-0 hover:bg-muted/30">
-                  <td className="p-3.5 font-medium text-foreground">{asset.fileName}</td>
+                  <td className="p-3.5">
+                    <button
+                      type="button"
+                      onClick={() => handleView(asset)}
+                      className="text-left font-medium text-primary hover:underline"
+                    >
+                      {asset.fileName}
+                    </button>
+                  </td>
                   <td className="p-3.5">
                     <Badge variant="secondary" className="text-[10px]">
                       {asset.entityType}
@@ -343,17 +350,6 @@ export function AssetsClient({
                   <td className="p-3.5 text-xs text-muted-foreground">{asset.uploaderName}</td>
                   <td className="p-3.5 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={isPending}
-                        onClick={() => handleView(asset)}
-                        className="h-8 px-2 text-xs text-primary hover:text-primary"
-                      >
-                        <Eye className="mr-1 h-3.5 w-3.5" />
-                        View
-                      </Button>
                       <Button
                         type="button"
                         variant="ghost"
@@ -411,12 +407,14 @@ export function AssetsClient({
                 <div className="flex flex-1 flex-col justify-between gap-3 p-3.5">
                   <div className="space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
-                      <p
-                        className="line-clamp-1 text-sm font-medium text-slate-900"
+                      <button
+                        type="button"
+                        onClick={() => handleView(asset)}
+                        className="line-clamp-1 text-left text-sm font-medium text-primary hover:underline"
                         title={asset.fileName}
                       >
                         {asset.fileName}
-                      </p>
+                      </button>
                       <Badge variant="secondary" className="shrink-0 text-[10px]">
                         {asset.entityType}
                       </Badge>
@@ -441,17 +439,6 @@ export function AssetsClient({
                   </div>
 
                   <div className="flex items-center justify-end gap-1 border-t border-border pt-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => handleView(asset)}
-                      className="h-7 px-2 text-xs text-primary hover:text-primary"
-                    >
-                      <Eye className="mr-1 h-3.5 w-3.5" />
-                      View
-                    </Button>
                     <Button
                       type="button"
                       variant="ghost"

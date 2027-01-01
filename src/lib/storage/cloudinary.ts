@@ -6,6 +6,7 @@ cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME!,
   api_key: process.env.CLOUDINARY_API_KEY!,
   api_secret: process.env.CLOUDINARY_API_SECRET!,
+  secure: true,
 });
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -89,18 +90,35 @@ export class CloudinaryProvider implements StorageProvider {
     storageKey: string;
     expiresInSeconds?: number;
   }) {
+    // External link attachments (videos/images/PDFs added by URL)
+    if (storageKey.startsWith("link:")) {
+      return storageKey.slice(5);
+    }
+    if (/^https?:\/\//i.test(storageKey)) {
+      return storageKey;
+    }
+
     const resourceType = getResourceTypeFromKey(storageKey);
+
+    // Fix: explicitly pass analytics: false so Next.js serverless bundles
+    // never throw "Must supply sdk_semver" inside Cloudinary's URL helper.
     return cloudinary.url(storageKey, {
       resource_type: resourceType,
+      secure: true,
       sign_url: true,
+      url_analytics: false,
+      analytics: false,
       expires_at: Math.floor(Date.now() / 1000) + expiresInSeconds,
       ...(resourceType === "image"
         ? { transformation: [{ quality: "auto:good", fetch_format: "auto" }] }
         : {}),
-    });
+    } as any);
   }
 
   async delete({ storageKey }: { storageKey: string }) {
+    if (storageKey.startsWith("link:") || /^https?:\/\//i.test(storageKey)) {
+      return;
+    }
     const resourceType = getResourceTypeFromKey(storageKey);
     await cloudinary.uploader.destroy(storageKey, {
       resource_type: resourceType,

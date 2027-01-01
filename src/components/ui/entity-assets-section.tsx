@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Paperclip, Download, Trash2, Upload, FileText, Image as ImageIcon, Eye, Video } from "lucide-react";
+import { Paperclip, Download, Trash2, Upload, FileText, Image as ImageIcon, Video, Link2 } from "lucide-react";
 import { FilePreviewModal, type PreviewFileInfo } from "@/components/ui/file-preview-modal";
 import {
   listEntityAssets,
   uploadAsset,
+  addLinkAsset,
   getAssetDownloadUrl,
   deleteAsset,
   type AssetDTO,
@@ -28,6 +29,10 @@ export function EntityAssetsSection({
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<PreviewFileInfo | null>(null);
+  const [showLinkForm, setShowLinkForm] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkName, setLinkName] = useState("");
+  const [linkKind, setLinkKind] = useState<"video" | "image" | "pdf">("video");
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -74,6 +79,29 @@ export function EntityAssetsSection({
         setError(err?.message || "Upload failed");
       } finally {
         input.value = "";
+      }
+    });
+  }
+
+  function handleAddLink(e: React.FormEvent) {
+    e.preventDefault();
+    if (isPending || !linkUrl.trim()) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await addLinkAsset({
+        entityType,
+        entityId,
+        url: linkUrl,
+        fileName: linkName,
+        kind: linkKind,
+      });
+      if (res.success) {
+        setAssets((prev) => [res.asset, ...prev]);
+        setLinkUrl("");
+        setLinkName("");
+        setShowLinkForm(false);
+      } else {
+        setError(res.error);
       }
     });
   }
@@ -144,29 +172,84 @@ export function EntityAssetsSection({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-          <Paperclip className="h-4 w-4 text-slate-500" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+          <Paperclip className="h-4 w-4 text-muted-foreground" />
           {title} ({assets.length})
         </h3>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={isPending}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Upload className="mr-1.5 h-3.5 w-3.5" />
-          {isPending ? "Uploading..." : "Upload File / Image"}
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={isPending}
+            onClick={() => setShowLinkForm((v) => !v)}
+          >
+            <Link2 className="mr-1.5 h-3.5 w-3.5" />
+            Add Link
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={isPending}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="mr-1.5 h-3.5 w-3.5" />
+            {isPending ? "Uploading..." : "Upload File"}
+          </Button>
+        </div>
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*,video/mp4,video/webm,video/quicktime,application/pdf,.txt,.md"
+          accept="image/*,application/pdf,.txt,.md"
           onChange={handleUpload}
           className="hidden"
         />
       </div>
+
+      {showLinkForm && (
+        <form
+          onSubmit={handleAddLink}
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 p-2.5"
+        >
+          <select
+            value={linkKind}
+            onChange={(e) => setLinkKind(e.target.value as "video" | "image" | "pdf")}
+            className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+          >
+            <option value="video">Video URL</option>
+            <option value="image">Image URL</option>
+            <option value="pdf">PDF URL</option>
+          </select>
+          <input
+            type="text"
+            value={linkName}
+            onChange={(e) => setLinkName(e.target.value)}
+            placeholder="Title (optional)"
+            className="h-8 w-36 rounded-md border border-input bg-background px-2.5 text-xs"
+          />
+          <input
+            type="url"
+            required
+            value={linkUrl}
+            onChange={(e) => setLinkUrl(e.target.value)}
+            placeholder="https://..."
+            className="h-8 min-w-[180px] flex-1 rounded-md border border-input bg-background px-2.5 text-xs"
+          />
+          <Button type="submit" size="sm" disabled={isPending}>
+            Save
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setShowLinkForm(false)}
+          >
+            Cancel
+          </Button>
+        </form>
+      )}
 
       {error && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
@@ -214,25 +297,22 @@ export function EntityAssetsSection({
 
                 <div className="flex flex-1 flex-col justify-between gap-2 p-2.5">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-foreground">
+                    <button
+                      type="button"
+                      onClick={() => handleView(asset)}
+                      className="block w-full truncate text-left text-xs font-medium text-primary hover:underline"
+                      title={`View ${asset.fileName}`}
+                    >
                       {asset.fileName}
-                    </p>
+                    </button>
                     <p className="text-[11px] text-muted-foreground">
-                      {Math.max(1, Math.round(asset.fileSize / 1024))} KB · {asset.uploaderName}
+                      {asset.fileSize > 0
+                        ? `${Math.max(1, Math.round(asset.fileSize / 1024))} KB · `
+                        : "Link · "}
+                      {asset.uploaderName}
                     </p>
                   </div>
                   <div className="flex items-center justify-end gap-1">
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7 text-primary hover:text-primary"
-                      disabled={isPending}
-                      onClick={() => handleView(asset)}
-                      title="View"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                    </Button>
                     <Button
                       type="button"
                       size="icon"

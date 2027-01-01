@@ -5,6 +5,12 @@ import { auth } from "@/auth";
 import { listAccessibleProjectIds } from "@/lib/project-access";
 import { getDailyUpdates } from "@/app/actions/daily-updates";
 import {
+  CompanyGrowthChart,
+  ActivityHeatmapChart,
+  type GrowthPoint,
+  type ActivityDay,
+} from "@/components/ui/dashboard-charts";
+import {
   FolderKanban,
   CheckSquare,
   AlertTriangle,
@@ -180,6 +186,74 @@ export default async function DashboardPage() {
 
   const assigneeNames = new Map(assignees.map((a) => [a.id, a.name || a.email]));
 
+  // Build Company Growth (last 6 months cumulative planned vs actual) & Activity Heatmap data
+  const now = new Date();
+  const twelveMonthsAgo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
+  const thirtyFiveDaysAgo = new Date(todayStart.getTime() - 34 * DAY_MS);
+
+  const [allScopedTasks, recentLogs] = await Promise.all([
+    prisma.task.findMany({
+      where: taskScope,
+      select: { createdAt: true, updatedAt: true, status: true },
+    }),
+    prisma.activityLog.findMany({
+      where: { createdAt: { gte: twelveMonthsAgo } },
+      select: { createdAt: true },
+      take: 2000,
+    }),
+  ]);
+
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const growthData: GrowthPoint[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const endOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i + 1, 0, 23, 59, 59));
+    const planned = allScopedTasks.filter((t) => t.createdAt <= endOfMonth).length;
+    const actual = allScopedTasks.filter(
+      (t) => t.status === "DONE" && t.updatedAt <= endOfMonth
+    ).length;
+    growthData.push({
+      label: monthNames[endOfMonth.getUTCMonth()],
+      planned,
+      actual,
+    });
+  }
+
+  // Weekly heatmap: last 35 days (5 rows x 7 cols)
+  const dayCountMap = new Map<string, number>();
+  for (const log of recentLogs) {
+    if (log.createdAt >= thirtyFiveDaysAgo) {
+      const k = log.createdAt.toISOString().slice(0, 10);
+      dayCountMap.set(k, (dayCountMap.get(k) ?? 0) + 1);
+    }
+  }
+  const weeklyDays: ActivityDay[] = [];
+  for (let i = 34; i >= 0; i--) {
+    const d = new Date(todayStart.getTime() - i * DAY_MS);
+    const key = d.toISOString().slice(0, 10);
+    weeklyDays.push({
+      date: key,
+      label: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      count: dayCountMap.get(key) ?? 0,
+    });
+  }
+
+  // Monthly heatmap: last 12 months
+  const monthCountMap = new Map<string, number>();
+  for (const log of recentLogs) {
+    const k = `${log.createdAt.getUTCFullYear()}-${String(log.createdAt.getUTCMonth() + 1).padStart(2, "0")}`;
+    monthCountMap.set(k, (monthCountMap.get(k) ?? 0) + 1);
+  }
+  const monthlyDays: ActivityDay[] = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    monthlyDays.push({
+      date: key,
+      label: monthNames[d.getUTCMonth()],
+      count: monthCountMap.get(key) ?? 0,
+    });
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -309,6 +383,15 @@ export default async function DashboardPage() {
             </ul>
           )}
         </section>
+      </div>
+
+      {/* Company Growth Chart (left) + Activity Heatmap (right) — BEFORE Projects by Status */}
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+        <CompanyGrowthChart data={growthData} />
+        <ActivityHeatmapChart
+          weeklyDays={weeklyDays}
+          monthlyDays={monthlyDays}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">

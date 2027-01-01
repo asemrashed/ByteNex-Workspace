@@ -322,6 +322,66 @@ export async function uploadAsset(
   };
 }
 
+/**
+ * Attach an external Video / Image / PDF link (no size limit, zero migration needed).
+ */
+export async function addLinkAsset(input: {
+  entityType: AssetEntityType;
+  entityId: string;
+  url: string;
+  fileName: string;
+  kind: "video" | "image" | "pdf";
+}): Promise<{ success: true; asset: AssetDTO } | { success: false; error: string }> {
+  const actor = await getSessionUserWithRole();
+  if (!actor) throw new AppError("UNAUTHORIZED", "You must be signed in", 401);
+
+  const trimmed = input.url.trim();
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return { success: false, error: "Please enter a valid http(s) URL." };
+  }
+
+  await authorizeEntity(actor, input.entityType, input.entityId);
+
+  const fileType =
+    input.kind === "video"
+      ? "video/mp4"
+      : input.kind === "image"
+        ? "image/png"
+        : "application/pdf";
+
+  const record = await prisma.attachment.create({
+    data: {
+      entityType: input.entityType,
+      entityId: input.entityId,
+      fileUrl: `link:${trimmed}`,
+      publicId: `link:${trimmed}`,
+      fileName: input.fileName.trim() || `${input.kind.toUpperCase()} Link`,
+      fileSize: 0,
+      fileType,
+      uploadedById: actor.id,
+    },
+  });
+
+  return {
+    success: true,
+    asset: {
+      id: record.id,
+      entityType: record.entityType,
+      entityId: record.entityId,
+      entityLabel: input.entityType,
+      projectId: input.entityType === "PROJECT" ? input.entityId : null,
+      fileName: record.fileName,
+      fileSize: 0,
+      fileType: record.fileType,
+      storageKey: record.fileUrl,
+      previewUrl: trimmed,
+      uploadedById: actor.id,
+      uploaderName: actor.email,
+      createdAt: record.createdAt.toISOString(),
+    },
+  };
+}
+
 export async function getAssetDownloadUrl(
   assetId: string
 ): Promise<{ success: true; url: string } | { success: false; error: string }> {
