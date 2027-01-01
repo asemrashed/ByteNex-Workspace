@@ -340,6 +340,69 @@ export function ProjectDetailView({
         tasks={tasks}
       />
 
+      {/* Row 2.5: Project Progress & Deadline Bar (right after tasks & before notes) */}
+      {(() => {
+        const total = tasks.length;
+        const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+        const dueDates = tasks
+          .map((t) => (t.dueDate ? new Date(t.dueDate).getTime() : null))
+          .filter((d): d is number => d !== null);
+        const startDates = tasks
+          .map((t) => (t.startDate ? new Date(t.startDate).getTime() : null))
+          .filter((d): d is number => d !== null);
+        const latestDue = dueDates.length ? new Date(Math.max(...dueDates)) : null;
+        const earliestStart = startDates.length ? new Date(Math.min(...startDates)) : null;
+        const daysLeft = latestDue
+          ? Math.ceil((latestDue.getTime() - Date.now()) / (24 * 60 * 60 * 1000))
+          : null;
+
+        return (
+          <Card className="border-border shadow-sm">
+            <CardContent className="space-y-3 pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Project Progress &amp; Deadline
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {doneCount} of {total} task{total === 1 ? "" : "s"} completed
+                    {earliestStart ? ` · Started ${earliestStart.toLocaleDateString()}` : ""}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {latestDue && (
+                    <Badge
+                      variant={
+                        daysLeft !== null && daysLeft < 0 && pct < 100
+                          ? "destructive"
+                          : "outline"
+                      }
+                      className="text-xs"
+                    >
+                      {daysLeft !== null && daysLeft < 0 && pct < 100
+                        ? `Overdue by ${Math.abs(daysLeft)}d`
+                        : daysLeft === 0
+                          ? "Due today"
+                          : `Deadline: ${latestDue.toLocaleDateString()} (${daysLeft}d left)`}
+                    </Badge>
+                  )}
+                  <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-primary tabular-nums">
+                    {pct}%
+                  </span>
+                </div>
+              </div>
+
+              <div className="h-3 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-500"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
+
       {/* Row 3: Team Notes & Discussion (single full-width container: Tiptap editor left | notes list right) */}
       <ProjectNotesSection
         projectId={project.id}

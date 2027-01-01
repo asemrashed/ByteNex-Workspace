@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { Navbar } from "@/components/ui/navbar";
 import { Sidebar } from "@/components/ui/sidebar";
+import { FloatingPenWidget } from "@/components/ui/floating-pen-widget";
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -22,6 +23,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+      <FloatingPenWidget userId={session.user.id} />
     </div>
   );
 }

@@ -157,7 +157,21 @@ export function TiptapEditor({
       const href = /^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed)
         ? trimmed
         : `https://${trimmed}`;
-      editor.chain().focus().setLink({ href }).run();
+      const { from, to } = editor.state.selection;
+      if (from === to) {
+        // No text selected: insert the URL itself as clickable link text so it always shows!
+        editor
+          .chain()
+          .focus()
+          .insertContent({
+            type: "text",
+            text: trimmed,
+            marks: [{ type: "link", attrs: { href } }],
+          })
+          .run();
+      } else {
+        editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+      }
     }
     setLinkUrl("");
     setLinkModal(false);
