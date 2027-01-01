@@ -208,60 +208,60 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {/* KPI cards + Team workload (inspired by ref/dashbaord.webp) */}
+      {/* KPI cards + Team workload (2 per row on mobile) */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
-          <div className="flex items-center gap-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-              <FolderKanban className="h-5 w-5" />
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:col-span-2">
+          <div className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 sm:h-12 sm:w-12">
+              <FolderKanban className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Total Projects</p>
-              <p className="mt-0.5 text-2xl font-bold text-slate-900">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">Total Projects</p>
+              <p className="mt-0.5 text-xl font-bold text-slate-900 sm:text-2xl">
                 {projectCount}
               </p>
-              <p className="text-xs text-slate-400">
+              <p className="truncate text-[11px] text-slate-400 sm:text-xs">
                 {activeProjectCount} active
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-              <CheckSquare className="h-5 w-5" />
+          <div className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 sm:h-12 sm:w-12">
+              <CheckSquare className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Open Tasks</p>
-              <p className="mt-0.5 text-2xl font-bold text-slate-900">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">Open Tasks</p>
+              <p className="mt-0.5 text-xl font-bold text-slate-900 sm:text-2xl">
                 {openTaskCount}
               </p>
-              <p className="text-xs text-slate-400">{taskCount} total tasks</p>
+              <p className="truncate text-[11px] text-slate-400 sm:text-xs">{taskCount} total tasks</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-              <AlertTriangle className="h-5 w-5" />
+          <div className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600 sm:h-12 sm:w-12">
+              <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Overdue Tasks</p>
-              <p className="mt-0.5 text-2xl font-bold text-slate-900">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">Overdue Tasks</p>
+              <p className="mt-0.5 text-xl font-bold text-slate-900 sm:text-2xl">
                 {overdueTaskCount}
               </p>
-              <p className="text-xs text-slate-400">Past due, not Done</p>
+              <p className="truncate text-[11px] text-slate-400 sm:text-xs">Past due, not Done</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
-              <CalendarClock className="h-5 w-5" />
+          <div className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600 sm:h-12 sm:w-12">
+              <CalendarClock className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Due Next 7 Days</p>
-              <p className="mt-0.5 text-2xl font-bold text-slate-900">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">Due Next 7 Days</p>
+              <p className="mt-0.5 text-xl font-bold text-slate-900 sm:text-2xl">
                 {upcomingTaskCount}
               </p>
-              <p className="text-xs text-slate-400">Upcoming deadlines</p>
+              <p className="truncate text-[11px] text-slate-400 sm:text-xs">Upcoming deadlines</p>
             </div>
           </div>
         </div>
@@ -311,26 +311,28 @@ export default async function DashboardPage() {
         </section>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+        <section className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-sm font-semibold text-slate-900">
             Projects by Status
           </h2>
-          <ul className="mt-4 space-y-3">
+          <ul className="mt-3.5 space-y-3 sm:mt-4">
             {Object.entries(PROJECT_STATUS_LABELS).map(([status, label]) => {
               const count =
                 projectStatusGroups.find((g) => g.status === status)?._count
                   ._all ?? 0;
               const pct = projectCount > 0 ? Math.round((count / projectCount) * 100) : 0;
               return (
-                <li key={status} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-600">{label}</span>
-                    <span className="font-semibold text-slate-900">{count}</span>
+                <li key={status} className="min-w-0 space-y-1">
+                  <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
+                    <span className="truncate font-medium text-slate-600">{label}</span>
+                    <span className="shrink-0 tabular-nums font-semibold text-slate-900">
+                      {count} <span className="text-[10px] font-normal text-slate-400">({pct}%)</span>
+                    </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-2 w-full min-w-0 overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className="h-full rounded-full bg-[#5fb878]"
+                      className="h-full rounded-full bg-primary transition-all duration-300"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -340,25 +342,27 @@ export default async function DashboardPage() {
           </ul>
         </section>
 
-        <section className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <section className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-sm font-semibold text-slate-900">
             Tasks by Status
           </h2>
-          <ul className="mt-4 space-y-3">
+          <ul className="mt-3.5 space-y-3 sm:mt-4">
             {Object.entries(TASK_STATUS_LABELS).map(([status, label]) => {
               const count =
                 taskStatusGroups.find((g) => g.status === status)?._count
                   ._all ?? 0;
               const pct = taskCount > 0 ? Math.round((count / taskCount) * 100) : 0;
               return (
-                <li key={status} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-600">{label}</span>
-                    <span className="font-semibold text-slate-900">{count}</span>
+                <li key={status} className="min-w-0 space-y-1">
+                  <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
+                    <span className="truncate font-medium text-slate-600">{label}</span>
+                    <span className="shrink-0 tabular-nums font-semibold text-slate-900">
+                      {count} <span className="text-[10px] font-normal text-slate-400">({pct}%)</span>
+                    </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-2 w-full min-w-0 overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className="h-full rounded-full bg-amber-400"
+                      className="h-full rounded-full bg-amber-400 transition-all duration-300"
                       style={{ width: `${pct}%` }}
                     />
                   </div>

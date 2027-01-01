@@ -289,9 +289,9 @@ export function ProjectTasksView({
         </div>
       )}
 
-      {/* Board — 4 clean columns, single row on desktop, ZERO horizontal scroll */}
+      {/* Board — 2 columns per row on mobile, 4 clean columns on desktop, ZERO scroll */}
       {viewMode === "board" ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
           {COLUMNS.map((col) => {
             const colTasks = localTasks.filter(
               (t) => mapStatusToColumn(t.status) === col.key
@@ -322,16 +322,16 @@ export function ProjectTasksView({
                 )}
               >
                 <div className={cn("h-1.5 w-full rounded-t-xl", col.accent)} />
-                <div className="flex items-center justify-between border-b border-slate-100 px-3.5 py-2.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                <div className="flex items-center justify-between gap-1 border-b border-slate-100 px-2.5 py-2 sm:px-3.5 sm:py-2.5">
+                  <h3 className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-700 sm:text-xs">
                     {col.label}
                   </h3>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                  <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 sm:px-2 sm:text-xs">
                     {colTasks.length}
                   </span>
                 </div>
 
-                <div className="flex flex-1 flex-col gap-2.5 p-2.5">
+                <div className="flex flex-1 flex-col gap-2 p-2 sm:gap-2.5 sm:p-2.5">
                   {colTasks.length === 0 ? (
                     <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
                       Drop tasks here

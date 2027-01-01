@@ -109,37 +109,43 @@ export default async function PersonalDashboardPage() {
         </div>
       </div>
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <CheckSquare className="h-4 w-4 text-[#5fb878]" /> Open Tasks
+      {/* KPI Row (2 per row on mobile) */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+        <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm sm:p-4">
+          <div className="flex items-center gap-1.5 truncate text-[11px] font-medium text-slate-500 sm:gap-2 sm:text-xs">
+            <CheckSquare className="h-3.5 w-3.5 shrink-0 text-primary sm:h-4 sm:w-4" />
+            <span className="truncate">Open Tasks</span>
           </div>
-          <p className="mt-1.5 text-2xl font-bold text-slate-900">
+          <p className="mt-1 text-xl font-bold text-slate-900 sm:mt-1.5 sm:text-2xl">
             {assignedTasks.length}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <Ticket className="h-4 w-4 text-amber-500" /> Assigned Tickets
+        <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm sm:p-4">
+          <div className="flex items-center gap-1.5 truncate text-[11px] font-medium text-slate-500 sm:gap-2 sm:text-xs">
+            <Ticket className="h-3.5 w-3.5 shrink-0 text-amber-500 sm:h-4 sm:w-4" />
+            <span className="truncate">Assigned Tickets</span>
           </div>
-          <p className="mt-1.5 text-2xl font-bold text-slate-900">
+          <p className="mt-1 text-xl font-bold text-slate-900 sm:mt-1.5 sm:text-2xl">
             {assignedTickets.length}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <CalendarClock className="h-4 w-4 text-blue-500" /> Due Next 7d
+        <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm sm:p-4">
+          <div className="flex items-center gap-1.5 truncate text-[11px] font-medium text-slate-500 sm:gap-2 sm:text-xs">
+            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-blue-500 sm:h-4 sm:w-4" />
+            <span className="truncate">Due Next 7d</span>
           </div>
-          <p className="mt-1.5 text-2xl font-bold text-slate-900">
+          <p className="mt-1 text-xl font-bold text-slate-900 sm:mt-1.5 sm:text-2xl">
             {upcomingDeadlines.length}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <Bell className="h-4 w-4 text-rose-500" /> Unread Alerts
+        <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm sm:p-4">
+          <div className="flex items-center gap-1.5 truncate text-[11px] font-medium text-slate-500 sm:gap-2 sm:text-xs">
+            <Bell className="h-3.5 w-3.5 shrink-0 text-rose-500 sm:h-4 sm:w-4" />
+            <span className="truncate">Unread Alerts</span>
           </div>
-          <p className="mt-1.5 text-2xl font-bold text-slate-900">{unreadCount}</p>
+          <p className="mt-1 text-xl font-bold text-slate-900 sm:mt-1.5 sm:text-2xl">
+            {unreadCount}
+          </p>
         </div>
       </div>
 
