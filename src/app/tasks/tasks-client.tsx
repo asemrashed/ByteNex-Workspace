@@ -115,13 +115,19 @@ function SplitFilterButton({
   );
 }
 
-export function TasksClient({ tasks }: { tasks: TaskRow[] }) {
+export function TasksClient({
+  tasks,
+  initialAssigneeFilter = "all",
+}: {
+  tasks: TaskRow[];
+  initialAssigneeFilter?: string;
+}) {
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [groupMode, setGroupMode] = useState<GroupMode>("none");
   const [openDropdown, setOpenDropdown] = useState<DropdownKey>(null);
 
   // Filters
-  const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
+  const [assigneeFilter, setAssigneeFilter] = useState<string>(initialAssigneeFilter);
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [urgencyFilter, setUrgencyFilter] = useState<string>("all");
   const [dateSort, setDateSort] = useState<DateSort>("newest");

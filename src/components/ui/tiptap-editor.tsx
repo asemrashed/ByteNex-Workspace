@@ -7,6 +7,8 @@ import Highlight from "@tiptap/extension-highlight";
 import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
 import Underline from "@tiptap/extension-underline";
+import TaskList from "@tiptap/extension-task-list";
+import TaskItem from "@tiptap/extension-task-item";
 import {
   Bold,
   Italic,
@@ -18,6 +20,7 @@ import {
   Heading3,
   List,
   ListOrdered,
+  CheckSquare,
   Quote,
   Code,
   Link2,
@@ -111,6 +114,10 @@ export function TiptapEditor({
       ResizableImage.configure({
         inline: false,
         allowBase64: false,
+      }),
+      TaskList,
+      TaskItem.configure({
+        nested: true,
       }),
     ],
     content,
@@ -251,6 +258,13 @@ export function TiptapEditor({
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
         >
           <ListOrdered className="h-3.5 w-3.5" />
+        </ToolbarBtn>
+        <ToolbarBtn
+          title="Checklist / Sub-tasks"
+          active={editor.isActive("taskList")}
+          onClick={() => editor.chain().focus().toggleTaskList().run()}
+        >
+          <CheckSquare className="h-3.5 w-3.5" />
         </ToolbarBtn>
         <ToolbarBtn
           title="Blockquote"

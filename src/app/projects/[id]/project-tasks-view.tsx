@@ -12,7 +12,8 @@ import {
   Copy,
   Check,
 } from "lucide-react";
-import { createTask, updateTask, deleteTask } from "@/app/actions/tasks";
+import { createTask, createTasksBulk, updateTask, deleteTask } from "@/app/actions/tasks";
+import { TiptapEditor } from "@/components/ui/tiptap-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -120,13 +121,41 @@ const PRIORITY_COLORS: Record<string, string> = {
   URGENT: "destructive",
 };
 
+/** Extract checklist count from Tiptap HTML */
+function getChecklistStats(html: string | null): { total: number; done: number } {
+  if (!html) return { total: 0, done: 0 };
+  const matches = html.match(/<li[^>]*data-type=["']taskItem["'][^>]*>/gi) || [];
+  let done = 0;
+  for (const tag of matches) {
+    if (/data-checked=["']true["']/i.test(tag)) done += 1;
+  }
+  return { total: matches.length, done };
+}
+
+/** Strip HTML tags into clean plain lines for copy */
+function htmlToPlainLines(html: string): string[] {
+  const withBreaks = html
+    .replace(/<\/li>/gi, "\n")
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<\/h[1-6]>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ");
+  return withBreaks
+    .split(/\r?\n/)
+    .map((l) => l.trim().replace(/^[-*•]\s+/, ""))
+    .filter(Boolean);
+}
+
 /** Format a task as a numbered title with indented description/sub-task lines ONLY. */
 function formatTaskForCopy(task: TaskItem, index: number): string {
   const lines: string[] = [`${index}. ${task.title}`];
   if (task.description?.trim()) {
-    for (const dLine of task.description.trim().split(/\r?\n/)) {
-      const cleaned = dLine.trim().replace(/^[-*•]\s+/, "");
-      if (cleaned) lines.push(`    - ${cleaned}`);
+    for (const cleaned of htmlToPlainLines(task.description)) {
+      lines.push(`    - ${cleaned}`);
     }
   }
   return lines.join("\n");
@@ -138,10 +167,12 @@ function getStartTimestamp(task: TaskItem): number {
 
 export function ProjectTasksView({
   projectId,
+  projectAssigneeId = null,
   members,
   tasks,
 }: {
   projectId: string;
+  projectAssigneeId?: string | null;
   members: Member[];
   tasks: TaskItem[];
 }) {
@@ -158,6 +189,11 @@ export function ProjectTasksView({
   });
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createMode, setCreateMode] = useState<"single" | "bulk">("single");
+  const [newTaskDesc, setNewTaskDesc] = useState("");
+  const [newEditorKey, setNewEditorKey] = useState(0);
+  const [editTaskDesc, setEditTaskDesc] = useState("");
+  const [bulkText, setBulkText] = useState("");
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
   const [isEditingTask, setIsEditingTask] = useState(false);
   const [confirmDeleteTaskId, setConfirmDeleteTaskId] = useState<string | null>(null);
@@ -265,14 +301,80 @@ export function ProjectTasksView({
     const form = e.currentTarget;
     const formData = new FormData(form);
 
+    if (createMode === "bulk") {
+      const status = String(formData.get("status") || "TO_DO") as TaskStatusKey;
+      const priority = String(formData.get("priority") || "MEDIUM") as TaskItem["priority"];
+      const assigneeId = String(formData.get("assigneeId") || "") || null;
+      const startDate = String(formData.get("startDate") || "") || null;
+      const dueDate = String(formData.get("dueDate") || "") || null;
+
+      startTransition(async () => {
+        try {
+          await createTasksBulk(projectId, {
+            bulkText,
+            status,
+            priority,
+            assigneeId,
+            startDate,
+            dueDate,
+          });
+          setBulkText("");
+          form.reset();
+          setIsCreateOpen(false);
+          router.refresh();
+        } catch (err: any) {
+          setError(err.message || "Failed to create bulk tasks");
+        }
+      });
+      return;
+    }
+
+    formData.set("description", newTaskDesc);
+
     startTransition(async () => {
       try {
         await createTask(projectId, formData);
         form.reset();
+        setNewTaskDesc("");
+        setNewEditorKey((k) => k + 1);
         setIsCreateOpen(false);
         router.refresh();
       } catch (err: any) {
         setError(err.message || "Failed to create task");
+      }
+    });
+  }
+
+  /** Toggle the nth taskItem checkbox directly inside Task Details modal and save. */
+  function handleToggleChecklistItem(task: TaskItem, itemIndex: number) {
+    if (!task.description || isPending) return;
+    let current = 0;
+    const updatedHtml = task.description.replace(
+      /(<li[^>]*data-type=["']taskItem["'][^>]*data-checked=["'])(true|false)(["'][^>]*>)/gi,
+      (full, prefix, val, suffix) => {
+        if (current++ === itemIndex) {
+          const nextVal = val === "true" ? "false" : "true";
+          return `${prefix}${nextVal}${suffix}`;
+        }
+        return full;
+      }
+    );
+
+    const prevTasks = localTasks;
+    const updatedTask = { ...task, description: updatedHtml };
+    setSelectedTask(updatedTask);
+    setLocalTasks((prev) => prev.map((t) => (t.id === task.id ? updatedTask : t)));
+
+    const fd = new FormData();
+    fd.append("description", updatedHtml);
+    startTransition(async () => {
+      try {
+        await updateTask(task.id, fd);
+        router.refresh();
+      } catch (err: any) {
+        setLocalTasks(prevTasks);
+        setSelectedTask(task);
+        setError(err?.message || "Failed to update checklist");
       }
     });
   }
@@ -334,6 +436,7 @@ export function ProjectTasksView({
     if (isPending || !selectedTask) return;
     setError(null);
     const formData = new FormData(e.currentTarget);
+    formData.set("description", editTaskDesc);
 
     startTransition(async () => {
       try {
@@ -612,6 +715,7 @@ export function ProjectTasksView({
                               </button>
                               <CardActionMenu
                                 onEdit={() => {
+                                  setEditTaskDesc(task.description || "");
                                   setSelectedTask(task);
                                   setIsEditingTask(true);
                                 }}
@@ -620,11 +724,34 @@ export function ProjectTasksView({
                             </div>
                           </div>
 
-                          {task.description && (
-                            <p className="mt-1 line-clamp-2 pl-4 text-[11px] text-muted-foreground">
-                              {task.description}
-                            </p>
-                          )}
+                          {task.description && (() => {
+                            const stats = getChecklistStats(task.description);
+                            if (stats.total > 0) {
+                              const pct = Math.round((stats.done / stats.total) * 100);
+                              return (
+                                <div className="mt-1.5 space-y-1 pl-4">
+                                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                                    <span>
+                                      {stats.done}/{stats.total} done
+                                    </span>
+                                    <span>{pct}%</span>
+                                  </div>
+                                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-background/70">
+                                    <div
+                                      className="h-full rounded-full bg-primary transition-all"
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            }
+                            const snippet = htmlToPlainLines(task.description)[0];
+                            return snippet ? (
+                              <p className="mt-1 line-clamp-2 pl-4 text-[11px] text-muted-foreground">
+                                {snippet}
+                              </p>
+                            ) : null;
+                          })()}
 
                           <div className="mt-2 flex flex-wrap items-center justify-between gap-1 pl-4">
                             <Badge
@@ -764,39 +891,90 @@ export function ProjectTasksView({
         </div>
       )}
 
-      {/* Create Task Dialog */}
+      {/* Create Task Dialog (Single or Bulk) */}
       <Dialog
         open={isCreateOpen}
         onOpenChange={(next) => (next ? setIsCreateOpen(true) : handleCloseCreate())}
       >
-        <DialogContent onClose={handleCloseCreate} className="sm:max-w-lg">
+        <DialogContent onClose={handleCloseCreate} className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Create Task</DialogTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2 pr-4">
+              <DialogTitle>Create Task</DialogTitle>
+              <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setCreateMode("single")}
+                  className={cn(
+                    "rounded-md px-3 py-1 font-medium transition-colors",
+                    createMode === "single"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Single
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCreateMode("bulk")}
+                  className={cn(
+                    "rounded-md px-3 py-1 font-medium transition-colors",
+                    createMode === "bulk"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Bulk
+                </button>
+              </div>
+            </div>
             <DialogDescription>
-              Add a new task to this project and assign it to a team member.
+              {createMode === "single"
+                ? "Add a task with rich text and interactive checkboxes."
+                : "Paste multiple tasks using the numbered list format. Status, priority, assignee, and dates apply to all."}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateTask} className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="title">Task Title</Label>
-              <Input
-                id="title"
-                name="title"
-                placeholder="e.g. Implement user authentication"
-                required
-                maxLength={255}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                name="description"
-                placeholder="Detailed description or requirements..."
-                rows={3}
-                maxLength={10000}
-              />
-            </div>
+            {createMode === "single" ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="title">Task Title</Label>
+                  <Input
+                    id="title"
+                    name="title"
+                    placeholder="e.g. Implement user authentication"
+                    required
+                    maxLength={255}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Description / Checklist</Label>
+                  <TiptapEditor
+                    key={newEditorKey}
+                    content={newTaskDesc}
+                    onChange={setNewTaskDesc}
+                    placeholder="Write details or click the checkbox icon for sub-tasks..."
+                    minHeightClass="min-h-[150px]"
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="space-y-2">
+                <Label htmlFor="bulkText">Bulk Tasks Input</Label>
+                <Textarea
+                  id="bulkText"
+                  value={bulkText}
+                  onChange={(e) => setBulkText(e.target.value)}
+                  required
+                  rows={8}
+                  className="font-mono text-xs"
+                  placeholder={`1. Build homepage hero\n    - Design layout\n    - Add CTA button\n2. Connect contact form\n    - Validate email\n    - Send SMTP notification`}
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Numbered lines become tasks; indented <code>- </code> lines become checkable sub-tasks inside each task.
+                </p>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="status">Status</Label>
@@ -819,10 +997,11 @@ export function ProjectTasksView({
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="assigneeId">Assignee</Label>
+              <Label htmlFor="assigneeId">Assignee (defaults to Project Lead)</Label>
               <select
                 id="assigneeId"
                 name="assigneeId"
+                defaultValue={projectAssigneeId || ""}
                 className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
               >
                 <option value="">Unassigned</option>
@@ -853,7 +1032,11 @@ export function ProjectTasksView({
                 Cancel
               </Button>
               <Button type="submit" disabled={isPending}>
-                {isPending ? "Creating..." : "Create Task"}
+                {isPending
+                  ? "Creating..."
+                  : createMode === "bulk"
+                    ? "Create Bulk Tasks"
+                    : "Create Task"}
               </Button>
             </DialogFooter>
           </form>
@@ -897,11 +1080,49 @@ export function ProjectTasksView({
               </DialogHeader>
 
               <div className="space-y-5 py-2">
-                {selectedTask.description && (
-                  <p className="whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm text-foreground">
-                    {selectedTask.description}
-                  </p>
-                )}
+                {selectedTask.description && (() => {
+                  const stats = getChecklistStats(selectedTask.description);
+                  const pct =
+                    stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0;
+                  return (
+                    <div className="space-y-2">
+                      {stats.total > 0 && (
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-xs text-muted-foreground">
+                            <span>Sub-task Progress</span>
+                            <span className="font-semibold text-foreground">
+                              {stats.done}/{stats.total} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                            <div
+                              className="h-full rounded-full bg-primary transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                      <div
+                        className="tiptap-content rounded-lg bg-muted/50 p-3.5 text-sm text-foreground"
+                        onClick={(e) => {
+                          const target = e.target as HTMLElement;
+                          if (
+                            target.tagName === "INPUT" &&
+                            (target as HTMLInputElement).type === "checkbox"
+                          ) {
+                            const container = e.currentTarget;
+                            const boxes = Array.from(
+                              container.querySelectorAll('input[type="checkbox"]')
+                            );
+                            const idx = boxes.indexOf(target as HTMLInputElement);
+                            if (idx >= 0) handleToggleChecklistItem(selectedTask, idx);
+                          }
+                        }}
+                        dangerouslySetInnerHTML={{ __html: selectedTask.description }}
+                      />
+                    </div>
+                  );
+                })()}
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
@@ -946,7 +1167,10 @@ export function ProjectTasksView({
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => setIsEditingTask(true)}
+                      onClick={() => {
+                        setEditTaskDesc(selectedTask.description || "");
+                        setIsEditingTask(true);
+                      }}
                     >
                       Edit Task
                     </Button>
@@ -1004,13 +1228,12 @@ export function ProjectTasksView({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="edit-task-description">Description</Label>
-                  <Textarea
-                    id="edit-task-description"
-                    name="description"
-                    defaultValue={selectedTask.description || ""}
-                    rows={3}
-                    maxLength={10000}
+                  <Label>Description / Checklist</Label>
+                  <TiptapEditor
+                    content={editTaskDesc}
+                    onChange={setEditTaskDesc}
+                    placeholder="Write details or click the checkbox icon for sub-tasks..."
+                    minHeightClass="min-h-[160px]"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">

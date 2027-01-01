@@ -5,10 +5,15 @@ import { TasksClient } from "./tasks-client";
 
 export const dynamic = "force-dynamic";
 
-export default async function TasksPage() {
+export default async function TasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ assignee?: string }>;
+}) {
   const user = await getSessionUserWithRole();
   if (!user) redirect("/login");
 
+  const resolvedParams = await searchParams;
   const projectIds = await listAccessibleProjectIds(user.id, user.role);
 
   const tasks = await prisma.task.findMany({
@@ -31,6 +36,7 @@ export default async function TasksPage() {
       </div>
 
       <TasksClient
+        initialAssigneeFilter={resolvedParams.assignee || "all"}
         tasks={tasks.map((t) => ({
           id: t.id,
           title: t.title,

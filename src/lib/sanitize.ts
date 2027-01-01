@@ -24,10 +24,15 @@ const ALLOWED_TAGS = [
   "a",
   "img",
   "hr",
+  "div",
+  "label",
+  "input",
+  "span",
 ];
 
 /**
  * Sanitize Tiptap / user-supplied HTML strictly before rendering or saving.
+ * Supports TaskList / TaskItem checkboxes cleanly.
  */
 export function sanitizeRichHtml(dirty: string): string {
   return sanitizeHtml(dirty, {
@@ -36,6 +41,10 @@ export function sanitizeRichHtml(dirty: string): string {
       a: ["href", "target", "rel"],
       img: ["src", "alt", "title", "width", "style"],
       mark: ["data-color", "style"],
+      ul: ["data-type"],
+      li: ["data-type", "data-checked"],
+      input: ["type", "checked", "disabled"],
+      div: ["data-type"],
       "*": [],
     },
     allowedStyles: {
@@ -59,4 +68,20 @@ export function sanitizeRichHtml(dirty: string): string {
       }),
     },
   });
+}
+
+/**
+ * Count completed & total checklist items inside Tiptap HTML.
+ */
+export function getChecklistProgress(html: string | null | undefined): {
+  total: number;
+  done: number;
+} {
+  if (!html) return { total: 0, done: 0 };
+  const matches = html.match(/<li[^>]*data-type=["']taskItem["'][^>]*>/gi) || [];
+  let done = 0;
+  for (const tag of matches) {
+    if (/data-checked=["']true["']/i.test(tag)) done += 1;
+  }
+  return { total: matches.length, done };
 }

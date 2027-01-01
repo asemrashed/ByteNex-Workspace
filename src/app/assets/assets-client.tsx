@@ -13,7 +13,9 @@ import {
   FolderOpen,
   LayoutGrid,
   List,
+  Eye,
 } from "lucide-react";
+import { FilePreviewModal, type PreviewFileInfo } from "@/components/ui/file-preview-modal";
 import {
   uploadAsset,
   getAssetDownloadUrl,
@@ -58,6 +60,7 @@ export function AssetsClient({
   const [fileFilter, setFileFilter] = useState<"" | "image" | "document">("");
   const [search, setSearch] = useState("");
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [previewFile, setPreviewFile] = useState<PreviewFileInfo | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [uploadTargetType, setUploadTargetType] = useState<"GENERAL" | "PROJECT">("GENERAL");
   const [uploadProjectId, setUploadProjectId] = useState("");
@@ -126,6 +129,30 @@ export function AssetsClient({
         router.refresh();
       } catch (err: any) {
         setError(err?.message || "Upload failed");
+      }
+    });
+  }
+
+  function handleView(asset: AssetDTO) {
+    setError(null);
+    if (asset.previewUrl) {
+      setPreviewFile({
+        fileName: asset.fileName,
+        fileType: asset.fileType,
+        url: asset.previewUrl,
+      });
+      return;
+    }
+    startTransition(async () => {
+      const res = await getAssetDownloadUrl(asset.id);
+      if (res.success) {
+        setPreviewFile({
+          fileName: asset.fileName,
+          fileType: asset.fileType,
+          url: res.url,
+        });
+      } else {
+        setError(res.error);
       }
     });
   }
@@ -321,6 +348,17 @@ export function AssetsClient({
                         variant="ghost"
                         size="sm"
                         disabled={isPending}
+                        onClick={() => handleView(asset)}
+                        className="h-8 px-2 text-xs text-primary hover:text-primary"
+                      >
+                        <Eye className="mr-1 h-3.5 w-3.5" />
+                        View
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={isPending}
                         onClick={() => handleDownload(asset)}
                         className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
                       >
@@ -402,14 +440,25 @@ export function AssetsClient({
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-end gap-1 border-t border-slate-100 pt-2">
+                  <div className="flex items-center justify-end gap-1 border-t border-border pt-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isPending}
+                      onClick={() => handleView(asset)}
+                      className="h-7 px-2 text-xs text-primary hover:text-primary"
+                    >
+                      <Eye className="mr-1 h-3.5 w-3.5" />
+                      View
+                    </Button>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       disabled={isPending}
                       onClick={() => handleDownload(asset)}
-                      className="h-7 px-2 text-xs text-slate-600"
+                      className="h-7 px-2 text-xs text-muted-foreground"
                     >
                       <Download className="mr-1 h-3.5 w-3.5" />
                       Download
@@ -503,7 +552,7 @@ export function AssetsClient({
                 id="asset-file"
                 type="file"
                 required
-                accept="image/*,application/pdf,.txt,.md"
+                accept="image/*,video/mp4,video/webm,video/quicktime,application/pdf,.txt,.md"
                 className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-200"
               />
             </div>
@@ -539,6 +588,7 @@ export function AssetsClient({
         loading={isPending}
         onConfirm={confirmDeleteAsset}
       />
+      <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
 } from "@/lib/project-access";
 import { recordAudit } from "@/lib/audit";
 import { AppError } from "@/lib/auth-utils";
+import { sanitizeRichHtml } from "@/lib/sanitize";
 
 const projectSchema = z.object({
   name: z.string().trim().min(1, "Project name is required").max(120),
@@ -83,7 +84,9 @@ export async function createProject(formData: FormData): Promise<ProjectDTO> {
   const project = await prisma.project.create({
     data: {
       name: parsed.data.name,
-      description: parsed.data.description || null,
+      description: parsed.data.description
+        ? sanitizeRichHtml(parsed.data.description)
+        : null,
       status: parsed.data.status,
       isPrivate: parsed.data.isPrivate,
       createdById: actor.id,
@@ -158,7 +161,11 @@ export async function updateProject(
     data: {
       ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
       ...(parsed.data.description !== undefined
-        ? { description: parsed.data.description || null }
+        ? {
+            description: parsed.data.description
+              ? sanitizeRichHtml(parsed.data.description)
+              : null,
+          }
         : {}),
       ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
       ...(parsed.data.assigneeId !== undefined

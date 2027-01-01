@@ -156,7 +156,7 @@ export default async function PersonalDashboardPage() {
             <h2 className="text-sm font-semibold text-slate-900">
               Assigned to Me
             </h2>
-            <Link href="/tasks" className="text-xs font-medium text-[#4fa467] hover:underline">
+            <Link href={`/tasks?assignee=${actor.id}`} className="text-xs font-medium text-primary hover:underline">
               View All
             </Link>
           </div>

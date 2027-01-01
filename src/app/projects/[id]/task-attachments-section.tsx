@@ -12,7 +12,8 @@ import {
 } from "@/app/actions/task-attachments";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Paperclip, Download, Trash2 } from "lucide-react";
+import { Paperclip, Download, Trash2, Eye } from "lucide-react";
+import { FilePreviewModal, type PreviewFileInfo } from "@/components/ui/file-preview-modal";
 
 type TaskAttachmentsSectionProps = {
   taskId: string;
@@ -22,6 +23,7 @@ export function TaskAttachmentsSection({ taskId }: TaskAttachmentsSectionProps) 
   const [attachments, setAttachments] = useState<AttachmentDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [previewFile, setPreviewFile] = useState<PreviewFileInfo | null>(null);
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -92,6 +94,20 @@ export function TaskAttachmentsSection({ taskId }: TaskAttachmentsSectionProps) 
     });
   };
 
+  const handleView = async (attachment: AttachmentDTO) => {
+    setError(null);
+    const result = await getAttachmentDownloadUrl(attachment.id);
+    if (result.success) {
+      setPreviewFile({
+        fileName: attachment.fileName,
+        fileType: attachment.mimeType,
+        url: result.url,
+      });
+    } else {
+      setError(result.error);
+    }
+  };
+
   const handleDownload = async (attachment: AttachmentDTO) => {
     setError(null);
     const result = await getAttachmentDownloadUrl(attachment.id);
@@ -128,7 +144,7 @@ export function TaskAttachmentsSection({ taskId }: TaskAttachmentsSectionProps) 
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*,application/pdf,.txt,.md"
+          accept="image/*,video/mp4,video/webm,video/quicktime,application/pdf,.txt,.md"
           onChange={handleFileChange}
           className="hidden"
         />
@@ -169,7 +185,18 @@ export function TaskAttachmentsSection({ taskId }: TaskAttachmentsSectionProps) 
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-slate-600"
+                  className="h-7 w-7 text-primary hover:text-primary"
+                  disabled={isPending}
+                  onClick={() => handleView(att)}
+                  title="View"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground"
                   disabled={isPending}
                   onClick={() => handleDownload(att)}
                   title="Download"
@@ -192,6 +219,7 @@ export function TaskAttachmentsSection({ taskId }: TaskAttachmentsSectionProps) 
           ))}
         </div>
       )}
+      <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
     </div>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Paperclip, Download, Trash2, Upload, FileText, Image as ImageIcon } from "lucide-react";
+import { Paperclip, Download, Trash2, Upload, FileText, Image as ImageIcon, Eye, Video } from "lucide-react";
+import { FilePreviewModal, type PreviewFileInfo } from "@/components/ui/file-preview-modal";
 import {
   listEntityAssets,
   uploadAsset,
@@ -26,6 +27,7 @@ export function EntityAssetsSection({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [previewFile, setPreviewFile] = useState<PreviewFileInfo | null>(null);
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -72,6 +74,30 @@ export function EntityAssetsSection({
         setError(err?.message || "Upload failed");
       } finally {
         input.value = "";
+      }
+    });
+  }
+
+  function handleView(asset: AssetDTO) {
+    setError(null);
+    if (asset.previewUrl) {
+      setPreviewFile({
+        fileName: asset.fileName,
+        fileType: asset.fileType,
+        url: asset.previewUrl,
+      });
+      return;
+    }
+    startTransition(async () => {
+      const res = await getAssetDownloadUrl(asset.id);
+      if (res.success) {
+        setPreviewFile({
+          fileName: asset.fileName,
+          fileType: asset.fileType,
+          url: res.url,
+        });
+      } else {
+        setError(res.error);
       }
     });
   }
@@ -136,7 +162,7 @@ export function EntityAssetsSection({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*,application/pdf,.txt,.md"
+          accept="image/*,video/mp4,video/webm,video/quicktime,application/pdf,.txt,.md"
           onChange={handleUpload}
           className="hidden"
         />
@@ -152,27 +178,34 @@ export function EntityAssetsSection({
         <p className="text-xs text-slate-400">Loading files...</p>
       ) : assets.length === 0 ? (
         <p className="text-xs text-slate-400">
-          No files uploaded yet. Supported: JPG, PNG, GIF, WEBP, PDF, TXT, MD (max 10 MB).
+          No files uploaded yet. Supported: JPG, PNG, GIF, WEBP, PDF, TXT, MD, MP4, WEBM, MOV (max 10 MB).
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {assets.map((asset) => {
             const isImage = asset.fileType.startsWith("image/");
+            const isVideo = asset.fileType.startsWith("video/");
             return (
               <div
                 key={asset.id}
-                className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+                className="flex flex-col overflow-hidden rounded-lg border border-border bg-muted/40"
               >
                 {isImage && asset.previewUrl ? (
                   <img
                     src={asset.previewUrl}
                     alt={asset.fileName}
-                    className="h-28 w-full object-cover bg-slate-100"
+                    onClick={() => handleView(asset)}
+                    className="h-28 w-full cursor-pointer object-cover bg-muted"
                   />
                 ) : (
-                  <div className="flex h-20 items-center justify-center bg-slate-100 text-slate-400">
+                  <div
+                    onClick={() => handleView(asset)}
+                    className="flex h-20 cursor-pointer items-center justify-center bg-muted text-muted-foreground hover:text-foreground"
+                  >
                     {isImage ? (
                       <ImageIcon className="h-6 w-6" />
+                    ) : isVideo ? (
+                      <Video className="h-6 w-6" />
                     ) : (
                       <FileText className="h-6 w-6" />
                     )}
@@ -181,10 +214,10 @@ export function EntityAssetsSection({
 
                 <div className="flex flex-1 flex-col justify-between gap-2 p-2.5">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-slate-800">
+                    <p className="truncate text-xs font-medium text-foreground">
                       {asset.fileName}
                     </p>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-muted-foreground">
                       {Math.max(1, Math.round(asset.fileSize / 1024))} KB · {asset.uploaderName}
                     </p>
                   </div>
@@ -193,7 +226,18 @@ export function EntityAssetsSection({
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="h-7 w-7 text-slate-600"
+                      className="h-7 w-7 text-primary hover:text-primary"
+                      disabled={isPending}
+                      onClick={() => handleView(asset)}
+                      title="View"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7 text-muted-foreground"
                       disabled={isPending}
                       onClick={() => handleDownload(asset)}
                       title="Download"
@@ -229,6 +273,7 @@ export function EntityAssetsSection({
         loading={isPending}
         onConfirm={confirmDeleteFile}
       />
+      <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
     </div>
   );
 }

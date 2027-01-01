@@ -8,6 +8,9 @@ export const ALLOWED_EXTENSIONS = [
   "pdf",
   "txt",
   "md",
+  "mp4",
+  "webm",
+  "mov",
 ];
 
 // MIME type allowlist
@@ -19,6 +22,9 @@ export const ALLOWED_MIME_TYPES = [
   "application/pdf",
   "text/plain",
   "text/markdown",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
 ];
 
 function verifyMagicBytes(buffer: Buffer, mimeType: string): boolean {
@@ -54,6 +60,19 @@ function verifyMagicBytes(buffer: Buffer, mimeType: string): boolean {
     case "text/markdown":
       // Reject files containing null bytes (likely binary disguised as text)
       return !buffer.subarray(0, 512).includes(0x00);
+    case "video/mp4":
+    case "video/quicktime":
+      // ISO base media file box signature ("ftyp" at offset 4)
+      return buffer.length >= 12 && buffer.toString("ascii", 4, 8) === "ftyp";
+    case "video/webm":
+      // EBML signature
+      return (
+        buffer.length >= 4 &&
+        buffer[0] === 0x1a &&
+        buffer[1] === 0x45 &&
+        buffer[2] === 0xdf &&
+        buffer[3] === 0xa3
+      );
     default:
       return false;
   }

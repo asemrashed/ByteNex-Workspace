@@ -7,7 +7,7 @@ import { createProject } from "@/app/actions/projects";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TiptapEditor } from "@/components/ui/tiptap-editor";
 import { Select, SelectOption } from "@/components/ui/select";
 import {
   Dialog,
@@ -22,6 +22,8 @@ type UserOption = { id: string; name: string | null; email: string };
 
 export function CreateProjectButton({ users = [] }: { users?: UserOption[] }) {
   const [open, setOpen] = useState(false);
+  const [description, setDescription] = useState("");
+  const [editorKey, setEditorKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -38,11 +40,14 @@ export function CreateProjectButton({ users = [] }: { users?: UserOption[] }) {
     setError(null);
     const form = e.currentTarget;
     const formData = new FormData(form);
+    formData.set("description", description);
 
     startTransition(async () => {
       try {
         await createProject(formData);
         form.reset();
+        setDescription("");
+        setEditorKey((k) => k + 1);
         setOpen(false);
         router.refresh();
       } catch (err: any) {
@@ -64,7 +69,7 @@ export function CreateProjectButton({ users = [] }: { users?: UserOption[] }) {
       </Button>
 
       <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : handleClose())}>
-        <DialogContent onClose={handleClose}>
+        <DialogContent onClose={handleClose} className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Create Project</DialogTitle>
             <DialogDescription>
@@ -91,13 +96,13 @@ export function CreateProjectButton({ users = [] }: { users?: UserOption[] }) {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                name="description"
-                placeholder="Brief project goals and scope..."
-                rows={3}
-                maxLength={2000}
+              <Label>Description</Label>
+              <TiptapEditor
+                key={editorKey}
+                content={description}
+                onChange={setDescription}
+                placeholder="Write project goals, scope, checklists..."
+                minHeightClass="min-h-[140px]"
               />
             </div>
 

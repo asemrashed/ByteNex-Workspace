@@ -11,6 +11,7 @@ import { recordAudit } from "@/lib/audit";
 import { AppError } from "@/lib/auth-utils";
 import { createNotification } from "@/lib/notifications";
 import { sendEmail } from "@/lib/email";
+import { sanitizeRichHtml } from "@/lib/sanitize";
 import type { TaskStatus, Priority } from "@prisma/client";
 
 const taskSchema = z.object({
@@ -95,7 +96,9 @@ export async function createTask(
   const task = await prisma.task.create({
     data: {
       title: parsed.data.title,
-      description: parsed.data.description || null,
+      description: parsed.data.description
+        ? sanitizeRichHtml(parsed.data.description)
+        : null,
       status: parsed.data.status,
       priority: parsed.data.priority,
       startDate: parsed.data.startDate ? new Date(parsed.data.startDate) : null,
@@ -208,6 +211,12 @@ export async function updateTask(
     where: { id: taskId },
     data: {
       ...parsed.data,
+      description:
+        parsed.data.description !== undefined
+          ? parsed.data.description
+            ? sanitizeRichHtml(parsed.data.description)
+            : null
+          : undefined,
       startDate: parsed.data.startDate !== undefined ? (parsed.data.startDate ? new Date(parsed.data.startDate) : null) : undefined,
       dueDate: parsed.data.dueDate !== undefined ? (parsed.data.dueDate ? new Date(parsed.data.dueDate) : null) : undefined,
     },
@@ -426,4 +435,107 @@ export async function deleteTask(taskId: string): Promise<void> {
     },
     actor
   );
+}
+
+/**
+ * Bulk-create tasks from numbered list input matching the copy format:
+ *   1. Title one
+ *       - Subtask A
+ *       - Subtask B
+ *   2. Title two
+ * Subtasks are converted to Tiptap interactive checkboxes!
+ */
+export async function createTasksBulk(
+  projectId: string,
+  payload: {
+    bulkText: string;
+    status: TaskStatus;
+    priority: Priority;
+    assigneeId?: string | null;
+    startDate?: string | null;
+    dueDate?: string | null;
+  }
+): Promise<{ count: number }> {
+  const actor = await getSessionUserWithRole();
+  if (!actor) throw new AppError("UNAUTHORIZED", "You must be signed in", 401);
+
+  await requireProjectAccess(actor.id, actor.role, projectId);
+
+  if (payload.assigneeId) {
+    const isMember = await prisma.projectMember.findUnique({
+      where: { projectId_userId: { projectId, userId: payload.assigneeId } },
+    });
+    if (!isMember) {
+      throw new AppError("VALIDATION_ERROR", "Assignee must be a project member", 400);
+    }
+  }
+
+  const lines = payload.bulkText.split(/\r?\n/);
+  const items: { title: string; subtasks: string[] }[] = [];
+
+  for (const rawLine of lines) {
+    if (!rawLine.trim()) continue;
+    const isSub = /^\s+[-*•]/.test(rawLine) || /^[-*•]\s+/.test(rawLine);
+    const numbered = rawLine.match(/^\s*\d+[.)]\s+(.*)$/);
+
+    if (numbered && numbered[1].trim()) {
+      items.push({ title: numbered[1].trim().slice(0, 255), subtasks: [] });
+    } else if (isSub && items.length > 0) {
+      const cleaned = rawLine.trim().replace(/^[-*•]\s+/, "").trim();
+      if (cleaned) items[items.length - 1].subtasks.push(cleaned);
+    } else if (!isSub && rawLine.trim()) {
+      items.push({ title: rawLine.trim().slice(0, 255), subtasks: [] });
+    }
+  }
+
+  if (items.length === 0) {
+    throw new AppError("VALIDATION_ERROR", "No valid tasks found in bulk input", 400);
+  }
+
+  const startDate = payload.startDate ? new Date(payload.startDate) : null;
+  const dueDate = payload.dueDate ? new Date(payload.dueDate) : null;
+
+  await prisma.$transaction(
+    items.map((item) => {
+      const html =
+        item.subtasks.length > 0
+          ? `<ul data-type="taskList">${item.subtasks
+              .map(
+                (s) =>
+                  `<li data-type="taskItem" data-checked="false"><label><input type="checkbox"><span></span></label><div><p>${s
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")}</p></div></li>`
+              )
+              .join("")}</ul>`
+          : null;
+
+      return prisma.task.create({
+        data: {
+          title: item.title,
+          description: html ? sanitizeRichHtml(html) : null,
+          status: payload.status,
+          priority: payload.priority,
+          startDate,
+          dueDate,
+          projectId,
+          creatorId: actor.id,
+          assigneeId: payload.assigneeId || null,
+        },
+      });
+    })
+  );
+
+  await recordAudit(
+    {
+      actorId: actor.id,
+      action: "TASKS_BULK_CREATED",
+      entityType: "PROJECT",
+      entityId: projectId,
+      details: { count: items.length, status: payload.status },
+    },
+    actor
+  );
+
+  return { count: items.length };
 }

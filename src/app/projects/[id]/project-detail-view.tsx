@@ -16,7 +16,7 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { TiptapEditor } from "@/components/ui/tiptap-editor";
 import { Select, SelectOption } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -86,6 +86,7 @@ export function ProjectDetailView({
   canManage,
 }: ProjectDetailProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const [editDescription, setEditDescription] = useState(project.description || "");
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -100,6 +101,7 @@ export function ProjectDetailView({
     if (isPending) return;
     setError(null);
     const formData = new FormData(e.currentTarget);
+    formData.set("description", editDescription);
 
     startTransition(async () => {
       try {
@@ -231,6 +233,7 @@ export function ProjectDetailView({
               variant="outline"
               onClick={() => {
                 setError(null);
+                setEditDescription(project.description || "");
                 setIsEditing(true);
               }}
             >
@@ -265,9 +268,16 @@ export function ProjectDetailView({
               <CardTitle className="text-base">Description</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-                {project.description || "No description provided for this project."}
-              </p>
+              {project.description ? (
+                <div
+                  className="tiptap-content text-sm text-foreground"
+                  dangerouslySetInnerHTML={{ __html: project.description }}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No description provided for this project.
+                </p>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -325,6 +335,7 @@ export function ProjectDetailView({
       {/* Row 2: Project Tasks Board (full width right after description & team) */}
       <ProjectTasksView
         projectId={project.id}
+        projectAssigneeId={project.assigneeId ?? null}
         members={project.members}
         tasks={tasks}
       />
@@ -359,6 +370,7 @@ export function ProjectDetailView({
           onClose={() => {
             if (!isPending) setIsEditing(false);
           }}
+          className="sm:max-w-2xl"
         >
           <DialogHeader>
             <DialogTitle>Edit Project</DialogTitle>
@@ -376,13 +388,12 @@ export function ProjectDetailView({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-description">Description</Label>
-              <Textarea
-                id="edit-description"
-                name="description"
-                defaultValue={project.description || ""}
-                rows={3}
-                maxLength={2000}
+              <Label>Description</Label>
+              <TiptapEditor
+                content={editDescription}
+                onChange={setEditDescription}
+                placeholder="Write project description, headings, links, checklists..."
+                minHeightClass="min-h-[160px]"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">

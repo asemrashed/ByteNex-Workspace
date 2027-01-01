@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -17,8 +17,12 @@ import {
   Menu,
   X,
   UserCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const STORAGE_KEY = "bytenex-sidebar-collapsed";
 
 const LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -34,10 +38,16 @@ const LINKS = [
   { href: "/profile", label: "My Profile", icon: UserCircle },
 ];
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavLinks({
+  collapsed = false,
+  onNavigate,
+}: {
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   return (
-    <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+    <nav className="slim-scroll flex-1 space-y-1 overflow-y-auto p-2.5">
       {LINKS.map(({ href, label, icon: Icon }) => {
         const isActive =
           pathname === href ||
@@ -49,20 +59,22 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             key={href}
             href={href}
             onClick={onNavigate}
+            title={collapsed ? label : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors",
+              "flex items-center rounded-lg py-2.5 text-sm font-medium transition-colors",
+              collapsed ? "justify-center px-2" : "gap-3 px-3.5",
               isActive
-                ? "bg-slate-100 text-slate-900"
-                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
             )}
           >
             <Icon
               className={cn(
                 "h-4 w-4 shrink-0",
-                isActive ? "text-[#5fb878]" : "text-slate-400"
+                isActive ? "text-primary" : "text-muted-foreground"
               )}
             />
-            <span className="truncate">{label}</span>
+            {!collapsed && <span className="truncate">{label}</span>}
           </Link>
         );
       })}
@@ -71,26 +83,70 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 /**
- * Fixed/sticky desktop sidebar that stays pinned while main content scrolls,
- * with its own independent vertical scroll if the nav overflows.
+ * Collapsible fixed/sticky desktop sidebar (w-64 expanded ↔ w-16 icon-only).
  */
 export function Sidebar({ className }: { className?: string }) {
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(STORAGE_KEY) === "true");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(STORAGE_KEY, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
+
   return (
     <aside
       className={cn(
-        "sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-200/80 bg-white lg:flex xl:w-64",
+        "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border bg-card transition-[width] duration-200 lg:flex",
+        collapsed ? "w-16" : "w-60 xl:w-64",
         className
       )}
     >
-      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-100 px-6">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#5fb878] text-sm font-bold text-white shadow-sm">
-          B
-        </div>
-        <span className="text-base font-bold tracking-tight text-slate-900">
-          ByteNex
-        </span>
+      <div
+        className={cn(
+          "flex h-16 shrink-0 items-center border-b border-border",
+          collapsed ? "justify-center px-2" : "justify-between px-4"
+        )}
+      >
+        {!collapsed && (
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground shadow-sm">
+              B
+            </div>
+            <span className="truncate text-base font-bold tracking-tight text-foreground">
+              ByteNex
+            </span>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="h-4 w-4" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" />
+          )}
+        </button>
       </div>
-      <NavLinks />
+      <NavLinks collapsed={collapsed} />
     </aside>
   );
 }
@@ -107,7 +163,7 @@ export function MobileSidebarDrawer() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open menu"
-        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
+        className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-foreground hover:bg-muted lg:hidden"
       >
         <Menu className="h-5 w-5" />
       </button>
@@ -118,19 +174,19 @@ export function MobileSidebarDrawer() {
             className="fixed inset-0 bg-black/50"
             onClick={() => setOpen(false)}
           />
-          <aside className="relative z-10 flex h-full w-64 max-w-[80vw] flex-col bg-white shadow-xl">
-            <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-100 px-5">
+          <aside className="relative z-10 flex h-full w-64 max-w-[80vw] flex-col bg-card shadow-xl">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-5">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#5fb878] text-sm font-bold text-white">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
                   B
                 </div>
-                <span className="text-base font-bold text-slate-900">ByteNex</span>
+                <span className="text-base font-bold text-foreground">ByteNex</span>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close menu"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
               >
                 <X className="h-5 w-5" />
               </button>

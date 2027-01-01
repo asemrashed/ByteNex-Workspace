@@ -10,10 +10,13 @@ cloudinary.config({
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
-function getResourceTypeFromKey(storageKey: string): "image" | "raw" {
+function getResourceTypeFromKey(storageKey: string): "image" | "video" | "raw" {
   const lower = storageKey.toLowerCase();
   if (lower.endsWith(".pdf") || lower.endsWith(".txt") || lower.endsWith(".md")) {
     return "raw";
+  }
+  if (lower.endsWith(".mp4") || lower.endsWith(".webm") || lower.endsWith(".mov")) {
+    return "video";
   }
   return "image";
 }
@@ -41,6 +44,9 @@ export class CloudinaryProvider implements StorageProvider {
       "application/pdf",
       "text/plain",
       "text/markdown",
+      "video/mp4",
+      "video/webm",
+      "video/quicktime",
     ];
     if (!allowedTypes.includes(mimeType)) {
       throw new Error(
@@ -49,12 +55,19 @@ export class CloudinaryProvider implements StorageProvider {
     }
 
     const isImage = mimeType.startsWith("image/");
+    const isVideo = mimeType.startsWith("video/");
     const ext =
       mimeType === "application/pdf"
         ? ".pdf"
         : mimeType.startsWith("text/")
           ? ".txt"
-          : "";
+          : mimeType === "video/mp4"
+            ? ".mp4"
+            : mimeType === "video/webm"
+              ? ".webm"
+              : mimeType === "video/quicktime"
+                ? ".mov"
+                : "";
     const opaqueId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 11)}${isImage ? "" : ext}`;
 
     const result = await cloudinary.uploader.upload(
@@ -62,7 +75,7 @@ export class CloudinaryProvider implements StorageProvider {
       {
         public_id: opaqueId,
         folder: "bytenex/tasks",
-        resource_type: isImage ? "image" : "raw",
+        resource_type: isImage ? "image" : isVideo ? "video" : "raw",
       } as UploadApiOptions
     );
 
