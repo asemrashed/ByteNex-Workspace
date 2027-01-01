@@ -49,8 +49,8 @@ export function PersonalWorkspaceClient({
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left main column */}
-      <div className="space-y-6 lg:col-span-8">
+      {/* Left main column (50% width on desktop) */}
+      <div className="space-y-6 lg:col-span-6">
         {/* Urgent & High Tasks (max 5, BEFORE Projects) */}
         <section className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -131,7 +131,7 @@ export function PersonalWorkspaceClient({
               No projects assigned to you yet.
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3">
               {assignedProjects.map((project) => {
                 const pct =
                   project.totalTasks > 0
@@ -177,13 +177,15 @@ export function PersonalWorkspaceClient({
         {children}
       </div>
 
-      {/* Right sticky Scratchpad / Drawing Board (synced with floating pen!) */}
-      <div className="lg:col-span-4">
-        <div className="rounded-xl border border-border bg-card p-4 shadow-sm lg:sticky lg:top-20">
-          <h2 className="mb-3 text-sm font-semibold text-foreground">
-            My Notepad &amp; Board
+      {/* Right sticky Digital Board (50% width on desktop, synced with floating pen!) */}
+      <div className="lg:col-span-6">
+        <div className="flex h-[560px] flex-col rounded-xl border border-border bg-card p-4 shadow-sm lg:sticky lg:top-20">
+          <h2 className="mb-3 shrink-0 text-sm font-semibold text-foreground">
+            My Digital Board
           </h2>
-          <ScratchpadBoard userId={userId} />
+          <div className="min-h-0 flex-1">
+            <ScratchpadBoard userId={userId} />
+          </div>
         </div>
       </div>
 
