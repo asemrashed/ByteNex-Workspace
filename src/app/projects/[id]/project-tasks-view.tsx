@@ -120,24 +120,13 @@ const PRIORITY_COLORS: Record<string, string> = {
   URGENT: "destructive",
 };
 
-/** Format a single task as a Markdown list item with indented sublist details. */
-function formatTaskForCopy(task: TaskItem): string {
-  const lines: string[] = [`- ${task.title}`];
-  const meta: string[] = [
-    `Status: ${STATUS_LABELS[task.status] || task.status}`,
-    `Priority: ${task.priority}`,
-    `Assignee: ${task.assignee ? task.assignee.name || task.assignee.email : "Unassigned"}`,
-  ];
-  if (task.startDate) {
-    meta.push(`Start: ${new Date(task.startDate).toLocaleDateString()}`);
-  }
-  if (task.dueDate) {
-    meta.push(`Due: ${new Date(task.dueDate).toLocaleDateString()}`);
-  }
-  lines.push(`  - ${meta.join(" | ")}`);
+/** Format a task as a numbered title with indented description/sub-task lines ONLY. */
+function formatTaskForCopy(task: TaskItem, index: number): string {
+  const lines: string[] = [`${index}. ${task.title}`];
   if (task.description?.trim()) {
     for (const dLine of task.description.trim().split(/\r?\n/)) {
-      if (dLine.trim()) lines.push(`  - ${dLine.trim()}`);
+      const cleaned = dLine.trim().replace(/^[-*•]\s+/, "");
+      if (cleaned) lines.push(`    - ${cleaned}`);
     }
   }
   return lines.join("\n");
@@ -221,12 +210,12 @@ export function ProjectTasksView({
   }
 
   function handleCopySingle(task: TaskItem) {
-    copyText(formatTaskForCopy(task), `task:${task.id}`);
+    copyText(formatTaskForCopy(task, 1), `task:${task.id}`);
   }
 
-  function handleCopyColumn(colKey: TaskStatusKey, colLabel: string, colTasks: TaskItem[]) {
+  function handleCopyColumn(colKey: TaskStatusKey, _colLabel: string, colTasks: TaskItem[]) {
     if (colTasks.length === 0) return;
-    const body = `### ${colLabel} (${colTasks.length})\n` + colTasks.map(formatTaskForCopy).join("\n");
+    const body = colTasks.map((t, i) => formatTaskForCopy(t, i + 1)).join("\n");
     copyText(body, `col:${colKey}`);
   }
 
