@@ -55,20 +55,33 @@ type TaskItem = {
   createdAt: string;
 };
 
-// Ordered left-to-right from unfinished → finished
+// Simplified 4-column board: To Do → In Progress → In Testing → Completed
 const COLUMNS: { key: TaskStatusKey; label: string; accent: string }[] = [
-  { key: "BACKLOG", label: "Backlog", accent: "bg-slate-400" },
   { key: "TO_DO", label: "To Do", accent: "bg-blue-400" },
   { key: "IN_PROGRESS", label: "In Progress", accent: "bg-amber-400" },
-  { key: "REVIEW", label: "Review", accent: "bg-violet-400" },
-  { key: "TESTING", label: "Testing", accent: "bg-cyan-400" },
-  { key: "BLOCKED", label: "Blocked", accent: "bg-rose-400" },
-  { key: "DONE", label: "Done", accent: "bg-[#5fb878]" },
+  { key: "TESTING", label: "In Testing", accent: "bg-cyan-400" },
+  { key: "DONE", label: "Completed", accent: "bg-primary" },
 ];
 
-const STATUS_LABELS: Record<string, string> = Object.fromEntries(
-  COLUMNS.map((c) => [c.key, c.label])
-);
+// Map any legacy statuses cleanly so no task is ever hidden on the 4-column board
+function mapStatusToColumn(status: TaskStatusKey): TaskStatusKey {
+  if (status === "BACKLOG" || status === "TO_DO") return "TO_DO";
+  if (status === "IN_PROGRESS" || status === "REVIEW" || status === "BLOCKED") {
+    return "IN_PROGRESS";
+  }
+  if (status === "TESTING") return "TESTING";
+  return "DONE";
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  BACKLOG: "To Do",
+  TO_DO: "To Do",
+  IN_PROGRESS: "In Progress",
+  REVIEW: "In Progress",
+  BLOCKED: "In Progress",
+  TESTING: "In Testing",
+  DONE: "Completed",
+};
 
 const PRIORITY_COLORS: Record<string, string> = {
   LOW: "secondary",
@@ -276,11 +289,13 @@ export function ProjectTasksView({
         </div>
       )}
 
-      {/* Board — responsive wrapping grid with ZERO horizontal scroll */}
+      {/* Board — 4 clean columns, single row on desktop, ZERO horizontal scroll */}
       {viewMode === "board" ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {COLUMNS.map((col) => {
-            const colTasks = localTasks.filter((t) => t.status === col.key);
+            const colTasks = localTasks.filter(
+              (t) => mapStatusToColumn(t.status) === col.key
+            );
             const isOver = dragOverColumn === col.key;
             return (
               <div
@@ -420,7 +435,7 @@ export function ProjectTasksView({
                   <td className="p-3.5">
                     <select
                       className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs"
-                      value={task.status}
+                      value={mapStatusToColumn(task.status)}
                       onChange={(e) =>
                         handleMoveTask(task.id, e.target.value as TaskStatusKey)
                       }
@@ -527,7 +542,7 @@ export function ProjectTasksView({
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="status">Status</Label>
-                <Select id="status" name="status" defaultValue="BACKLOG">
+                <Select id="status" name="status" defaultValue="TO_DO">
                   {COLUMNS.map((c) => (
                     <SelectOption key={c.key} value={c.key}>
                       {c.label}
@@ -642,7 +657,7 @@ export function ProjectTasksView({
                     <select
                       id="detail-status"
                       className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs"
-                      value={selectedTask.status}
+                      value={mapStatusToColumn(selectedTask.status)}
                       onChange={(e) =>
                         handleMoveTask(
                           selectedTask.id,
@@ -737,7 +752,7 @@ export function ProjectTasksView({
                     <Select
                       id="edit-task-status"
                       name="status"
-                      defaultValue={selectedTask.status}
+                      defaultValue={mapStatusToColumn(selectedTask.status)}
                     >
                       {COLUMNS.map((c) => (
                         <SelectOption key={c.key} value={c.key}>

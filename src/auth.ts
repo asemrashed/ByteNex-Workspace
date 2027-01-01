@@ -96,14 +96,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       return true;
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id;
         token.role = (user as { role?: string }).role;
+        token.name = user.name;
+        token.picture = user.image;
+        token.checkedAt = Date.now();
+        return token;
       }
 
-      // Periodically verify active status & fresh role from DB so deactivated users lose access.
-      if (token.id) {
+      // Cache DB verification for 5 minutes to avoid hitting Neon on every single render/action.
+      const lastCheck = typeof token.checkedAt === "number" ? token.checkedAt : 0;
+      const shouldRefresh =
+        trigger === "update" || Date.now() - lastCheck > 5 * 60 * 1000;
+
+      if (token.id && shouldRefresh) {
         const dbUser = await prisma.user.findUnique({
           where: { id: String(token.id) },
           select: { role: true, isActive: true, name: true, image: true },
@@ -114,6 +122,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = dbUser.role;
         token.name = dbUser.name;
         token.picture = dbUser.image;
+        token.checkedAt = Date.now();
       }
       return token;
     },

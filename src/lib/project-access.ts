@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
 import { AppError } from "@/lib/auth-utils";
@@ -30,7 +31,11 @@ export type ProjectAccess = {
   canManage: boolean;
 };
 
-export async function getSessionUserWithRole(): Promise<SessionUser | null> {
+/**
+ * Deduplicated per-request user lookup using React cache().
+ * Prevents AppShell, Navbar, and Page from querying DB multiple times in one render.
+ */
+export const getSessionUserWithRole = cache(async (): Promise<SessionUser | null> => {
   const sessionUser = await getSessionUser();
   if (!sessionUser) return null;
 
@@ -41,7 +46,7 @@ export async function getSessionUserWithRole(): Promise<SessionUser | null> {
   if (!user || !user.isActive) return null;
 
   return { id: user.id, email: user.email, role: user.role };
-}
+});
 
 /**
  * Resolve the acting user for a server action/route handler.
