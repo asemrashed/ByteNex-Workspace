@@ -17,26 +17,32 @@ import { cn } from "@/lib/utils";
 
 type Tool = "select" | "pen" | "eraser" | "text" | "rect" | "arrow";
 
+type Point = { x: number; y: number };
+
 type Stroke = {
   id: string;
   tool: "pen" | "eraser" | "rect" | "arrow";
-  color: string; // "auto" adapts to light/dark theme automatically!
+  color: string;
   size: number;
-  points: { x: number; y: number }[];
+  points: Point[];
 };
 
 type TextElement = {
   id: string;
-  x: number; // percentage 0..100
-  y: number; // percentage 0..100
+  x: number; // % 0..100
+  y: number; // % 0..100
+  width: number; // % width of box
+  fontSize: number; // px
   text: string;
-  color: string; // "auto" adapts to theme!
+  color: string;
 };
 
 type BoardState = {
   strokes: Stroke[];
   texts: TextElement[];
 };
+
+type BBox = { minX: number; minY: number; maxX: number; maxY: number };
 
 const SYNC_EVENT = "bytenex-board-v2-sync";
 const COLOR_SWATCHES = [
@@ -56,10 +62,16 @@ function loadBoard(userId: string): BoardState {
   try {
     const raw = localStorage.getItem(getStorageKey(userId));
     if (raw) {
-      const parsed = JSON.parse(raw) as BoardState;
+      const parsed = JSON.parse(raw) as Partial<BoardState>;
       return {
         strokes: Array.isArray(parsed.strokes) ? parsed.strokes : [],
-        texts: Array.isArray(parsed.texts) ? parsed.texts : [],
+        texts: Array.isArray(parsed.texts)
+          ? parsed.texts.map((t) => ({
+              ...t,
+              width: typeof t.width === "number" ? t.width : 28,
+              fontSize: typeof t.fontSize === "number" ? t.fontSize : 13,
+            }))
+          : [],
       };
     }
   } catch {
@@ -79,6 +91,77 @@ function saveBoard(userId: string, state: BoardState) {
   }
 }
 
+function getStrokeBBox(s: Stroke): BBox {
+  let minX = 100,
+    minY = 100,
+    maxX = 0,
+    maxY = 0;
+  for (const p of s.points) {
+    if (p.x < minX) minX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
+  }
+  // Give thin horizontal/vertical lines a comfortable hit box padding
+  const pad = 2;
+  return {
+    minX: Math.max(0, minX - pad),
+    minY: Math.max(0, minY - pad),
+    maxX: Math.min(100, maxX + pad),
+    maxY: Math.min(100, maxY + pad),
+  };
+}
+
+function hitTestStroke(s: Stroke, pt: Point): boolean {
+  if (s.tool === "eraser" || s.points.length === 0) return false;
+  const b = getStrokeBBox(s);
+  return pt.x >= b.minX && pt.x <= b.maxX && pt.y >= b.minY && pt.y <= b.maxY;
+}
+
+function AutoGrowTextarea({
+  value,
+  color,
+  fontSize,
+  autoFocus,
+  onChange,
+  onFocus,
+}: {
+  value: string;
+  color: string;
+  fontSize: number;
+  autoFocus?: boolean;
+  onChange: (val: string) => void;
+  onFocus: () => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value, fontSize]);
+
+  return (
+    <textarea
+      ref={ref}
+      value={value}
+      autoFocus={autoFocus}
+      onChange={(e) => onChange(e.target.value)}
+      onFocus={onFocus}
+      placeholder="Type here..."
+      rows={1}
+      style={{
+        backgroundColor: "transparent",
+        color,
+        fontSize: `${fontSize}px`,
+        overflow: "hidden",
+      }}
+      className="block w-full resize-none border-0 leading-snug outline-none placeholder:opacity-40"
+    />
+  );
+}
+
 export function ScratchpadBoard({
   userId,
   className,
@@ -93,20 +176,44 @@ export function ScratchpadBoard({
   const [undoStack, setUndoStack] = useState<BoardState[]>([]);
   const [redoStack, setRedoStack] = useState<BoardState[]>([]);
   const [isDark, setIsDark] = useState(false);
+
   const [selectedTextId, setSelectedTextId] = useState<string | null>(null);
+  const [selectedStrokeId, setSelectedStrokeId] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const activeStrokeRef = useRef<Stroke | null>(null);
-  const dragTextRef = useRef<{
-    id: string;
-    startX: number;
-    startY: number;
-    origX: number;
-    origY: number;
-  } | null>(null);
 
-  // Watch document theme class so canvas ink & text always contrast perfectly!
+  const actionRef = useRef<
+    | null
+    | {
+        kind: "drag-stroke";
+        id: string;
+        start: Point;
+        origPoints: Point[];
+      }
+    | {
+        kind: "resize-stroke";
+        id: string;
+        origPoints: Point[];
+        origBBox: BBox;
+      }
+    | {
+        kind: "drag-text";
+        id: string;
+        start: Point;
+        origX: number;
+        origY: number;
+      }
+    | {
+        kind: "resize-text";
+        id: string;
+        start: Point;
+        origWidth: number;
+        origFont: number;
+      }
+  >(null);
+
   useEffect(() => {
     const checkDark = () =>
       setIsDark(document.documentElement.classList.contains("dark"));
@@ -119,7 +226,6 @@ export function ScratchpadBoard({
     return () => obs.disconnect();
   }, []);
 
-  // Load saved board & subscribe to live sync events
   useEffect(() => {
     setBoard(loadBoard(userId));
     function onSync(e: Event) {
@@ -167,10 +273,11 @@ export function ScratchpadBoard({
   function handleClear() {
     if (board.strokes.length === 0 && board.texts.length === 0) return;
     setSelectedTextId(null);
+    setSelectedStrokeId(null);
     commitBoard({ strokes: [], texts: [] });
   }
 
-  // Redraw canvas whenever board, theme, or active stroke changes
+  // Redraw canvas whenever strokes or theme change
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -221,15 +328,9 @@ export function ScratchpadBoard({
         const head = 12;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
-        ctx.lineTo(
-          x1 - head * Math.cos(angle - Math.PI / 6),
-          y1 - head * Math.sin(angle - Math.PI / 6)
-        );
+        ctx.lineTo(x1 - head * Math.cos(angle - Math.PI / 6), y1 - head * Math.sin(angle - Math.PI / 6));
         ctx.moveTo(x1, y1);
-        ctx.lineTo(
-          x1 - head * Math.cos(angle + Math.PI / 6),
-          y1 - head * Math.sin(angle + Math.PI / 6)
-        );
+        ctx.lineTo(x1 - head * Math.cos(angle + Math.PI / 6), y1 - head * Math.sin(angle + Math.PI / 6));
         ctx.stroke();
       } else {
         ctx.beginPath();
@@ -248,7 +349,7 @@ export function ScratchpadBoard({
     if (activeStrokeRef.current) drawStroke(activeStrokeRef.current);
   }, [board.strokes, isDark]);
 
-  function getPctPos(e: React.PointerEvent) {
+  function getPctPos(e: React.PointerEvent): Point {
     const rect = containerRef.current!.getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)),
@@ -256,13 +357,18 @@ export function ScratchpadBoard({
     };
   }
 
-  function onCanvasPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+  function onContainerPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    // Only handle direct canvas clicks here (overlays call stopPropagation)
+    if ((e.target as HTMLElement).closest("[data-board-item]")) return;
+    const pos = getPctPos(e);
+
     if (tool === "select") {
+      // Hit-test drawn strokes from top (newest) to bottom
+      const hit = [...board.strokes].reverse().find((s) => hitTestStroke(s, pos));
       setSelectedTextId(null);
+      setSelectedStrokeId(hit ? hit.id : null);
       return;
     }
-
-    const pos = getPctPos(e);
 
     if (tool === "text") {
       const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -270,15 +376,26 @@ export function ScratchpadBoard({
         ...board,
         texts: [
           ...board.texts,
-          { id, x: Math.min(pos.x, 78), y: Math.min(pos.y, 88), text: "", color },
+          {
+            id,
+            x: Math.min(pos.x, 70),
+            y: Math.min(pos.y, 85),
+            width: 28,
+            fontSize: 13,
+            text: "",
+            color,
+          },
         ],
       };
       commitBoard(next);
+      setSelectedStrokeId(null);
       setSelectedTextId(id);
       setTool("select");
       return;
     }
 
+    setSelectedTextId(null);
+    setSelectedStrokeId(null);
     e.currentTarget.setPointerCapture(e.pointerId);
     activeStrokeRef.current = {
       id: `s-${Date.now()}`,
@@ -289,71 +406,111 @@ export function ScratchpadBoard({
     };
   }
 
-  function onCanvasPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
-    const active = activeStrokeRef.current;
-    if (!active) return;
+  function onContainerPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     const pos = getPctPos(e);
-    if (active.tool === "rect" || active.tool === "arrow") {
-      active.points = [active.points[0], pos];
-    } else {
-      active.points.push(pos);
-    }
-    // Trigger lightweight repaint without pushing undo stack
-    setBoard((prev) => ({ ...prev }));
-  }
 
-  function onCanvasPointerUp() {
+    // 1) Active freehand/shape drawing
     const active = activeStrokeRef.current;
-    if (!active) return;
-    activeStrokeRef.current = null;
-    commitBoard({
-      ...board,
-      strokes: [...board.strokes, active],
-    });
-  }
-
-  function onTextPointerDown(e: React.PointerEvent, item: TextElement) {
-    if (tool !== "select") return;
-    if ((e.target as HTMLElement).tagName === "TEXTAREA" || (e.target as HTMLElement).closest("button")) {
-      setSelectedTextId(item.id);
+    if (active) {
+      if (active.tool === "rect" || active.tool === "arrow") {
+        active.points = [active.points[0], pos];
+      } else {
+        active.points.push(pos);
+      }
+      setBoard((prev) => ({ ...prev }));
       return;
     }
-    e.stopPropagation();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setSelectedTextId(item.id);
-    dragTextRef.current = {
-      id: item.id,
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: item.x,
-      origY: item.y,
-    };
+
+    // 2) Active drag/resize on selected element
+    const act = actionRef.current;
+    if (!act) return;
+
+    if (act.kind === "drag-stroke") {
+      const dx = pos.x - act.start.x;
+      const dy = pos.y - act.start.y;
+      setBoard((prev) => ({
+        ...prev,
+        strokes: prev.strokes.map((s) =>
+          s.id === act.id
+            ? {
+                ...s,
+                points: act.origPoints.map((p) => ({
+                  x: Math.max(0, Math.min(100, p.x + dx)),
+                  y: Math.max(0, Math.min(100, p.y + dy)),
+                })),
+              }
+            : s
+        ),
+      }));
+    } else if (act.kind === "resize-stroke") {
+      const origW = Math.max(2, act.origBBox.maxX - act.origBBox.minX);
+      const origH = Math.max(2, act.origBBox.maxY - act.origBBox.minY);
+      const newW = Math.max(4, pos.x - act.origBBox.minX);
+      const newH = Math.max(4, pos.y - act.origBBox.minY);
+      const scaleX = newW / origW;
+      const scaleY = newH / origH;
+      setBoard((prev) => ({
+        ...prev,
+        strokes: prev.strokes.map((s) =>
+          s.id === act.id
+            ? {
+                ...s,
+                points: act.origPoints.map((p) => ({
+                  x: Math.max(0, Math.min(100, act.origBBox.minX + (p.x - act.origBBox.minX) * scaleX)),
+                  y: Math.max(0, Math.min(100, act.origBBox.minY + (p.y - act.origBBox.minY) * scaleY)),
+                })),
+              }
+            : s
+        ),
+      }));
+    } else if (act.kind === "drag-text") {
+      const dx = pos.x - act.start.x;
+      const dy = pos.y - act.start.y;
+      setBoard((prev) => ({
+        ...prev,
+        texts: prev.texts.map((t) =>
+          t.id === act.id
+            ? {
+                ...t,
+                x: Math.max(0, Math.min(82, act.origX + dx)),
+                y: Math.max(0, Math.min(90, act.origY + dy)),
+              }
+            : t
+        ),
+      }));
+    } else if (act.kind === "resize-text") {
+      const dx = pos.x - act.start.x;
+      const nextWidth = Math.max(14, Math.min(90, act.origWidth + dx));
+      const scale = nextWidth / act.origWidth;
+      const nextFont = Math.max(10, Math.min(32, Math.round(act.origFont * scale)));
+      setBoard((prev) => ({
+        ...prev,
+        texts: prev.texts.map((t) =>
+          t.id === act.id ? { ...t, width: nextWidth, fontSize: nextFont } : t
+        ),
+      }));
+    }
   }
 
-  function onTextPointerMove(e: React.PointerEvent) {
-    const drag = dragTextRef.current;
-    if (!drag || !containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const dx = ((e.clientX - drag.startX) / rect.width) * 100;
-    const dy = ((e.clientY - drag.startY) / rect.height) * 100;
-    setBoard((prev) => ({
-      ...prev,
-      texts: prev.texts.map((t) =>
-        t.id === drag.id
-          ? {
-              ...t,
-              x: Math.max(0, Math.min(82, drag.origX + dx)),
-              y: Math.max(0, Math.min(90, drag.origY + dy)),
-            }
-          : t
-      ),
-    }));
+  function onContainerPointerUp() {
+    if (activeStrokeRef.current) {
+      const active = activeStrokeRef.current;
+      activeStrokeRef.current = null;
+      commitBoard({ ...board, strokes: [...board.strokes, active] });
+      return;
+    }
+    if (actionRef.current) {
+      actionRef.current = null;
+      saveBoard(userId, board);
+    }
   }
 
-  function onTextPointerUp() {
-    if (!dragTextRef.current) return;
-    dragTextRef.current = null;
-    saveBoard(userId, board);
+  function deleteStroke(id: string) {
+    setSelectedStrokeId(null);
+    commitBoard({
+      ...board,
+      strokes: board.strokes.filter((s) => s.id !== id),
+    });
   }
 
   function updateText(id: string, text: string) {
@@ -373,8 +530,11 @@ export function ScratchpadBoard({
     });
   }
 
+  const selectedStroke = board.strokes.find((s) => s.id === selectedStrokeId) || null;
+  const selectedStrokeBox = selectedStroke ? getStrokeBBox(selectedStroke) : null;
+
   const tools: { key: Tool; label: string; icon: typeof PenTool }[] = [
-    { key: "select", label: "Select & Move", icon: MousePointer2 },
+    { key: "select", label: "Select, Move & Resize", icon: MousePointer2 },
     { key: "pen", label: "Pen", icon: PenTool },
     { key: "eraser", label: "Eraser", icon: Eraser },
     { key: "text", label: "Add Text", icon: Type },
@@ -384,11 +544,25 @@ export function ScratchpadBoard({
 
   return (
     <div className={cn("flex h-full min-h-[340px] flex-col gap-2.5", className)}>
-      {/* Combined Canvas + Live Text Layer (theme-aware!) */}
+      {/* Unified Canvas + Interactive Selection/Text Layer */}
       <div
         ref={containerRef}
-        className="relative flex-1 min-h-[260px] w-full overflow-hidden rounded-xl border border-border bg-white dark:bg-slate-900"
+        onPointerDown={onContainerPointerDown}
+        onPointerMove={onContainerPointerMove}
+        onPointerUp={onContainerPointerUp}
+        onPointerCancel={onContainerPointerUp}
+        className={cn(
+          "relative min-h-[260px] w-full flex-1 overflow-hidden rounded-xl border border-border bg-white dark:bg-slate-900",
+          tool === "select"
+            ? "cursor-default"
+            : tool === "text"
+              ? "cursor-text"
+              : tool === "eraser"
+                ? "cursor-cell"
+                : "cursor-crosshair"
+        )}
         style={{
+          touchAction: "none",
           backgroundImage: isDark
             ? "radial-gradient(rgba(148,163,184,0.16) 1px, transparent 1px)"
             : "radial-gradient(rgba(100,116,139,0.18) 1px, transparent 1px)",
@@ -399,72 +573,170 @@ export function ScratchpadBoard({
           ref={canvasRef}
           width={900}
           height={600}
-          onPointerDown={onCanvasPointerDown}
-          onPointerMove={onCanvasPointerMove}
-          onPointerUp={onCanvasPointerUp}
-          onPointerCancel={onCanvasPointerUp}
-          className={cn(
-            "absolute inset-0 h-full w-full touch-none",
-            tool === "select"
-              ? "cursor-default"
-              : tool === "text"
-                ? "cursor-text"
-                : tool === "eraser"
-                  ? "cursor-cell"
-                  : "cursor-crosshair"
-          )}
+          className="pointer-events-none absolute inset-0 h-full w-full"
         />
 
-        {/* Type anywhere text overlay items */}
+        {/* Selected Drawn Stroke / Shape Box (Drag to Move, Corner to Resize, X to Delete) */}
+        {tool === "select" && selectedStroke && selectedStrokeBox && (
+          <div
+            data-board-item="stroke"
+            onPointerDown={(e) => {
+              if ((e.target as HTMLElement).closest("button") || (e.target as HTMLElement).dataset.resize) {
+                return;
+              }
+              e.stopPropagation();
+              containerRef.current?.setPointerCapture(e.pointerId);
+              actionRef.current = {
+                kind: "drag-stroke",
+                id: selectedStroke.id,
+                start: getPctPos(e),
+                origPoints: selectedStroke.points.map((p) => ({ ...p })),
+              };
+            }}
+            style={{
+              left: `${selectedStrokeBox.minX}%`,
+              top: `${selectedStrokeBox.minY}%`,
+              width: `${Math.max(4, selectedStrokeBox.maxX - selectedStrokeBox.minX)}%`,
+              height: `${Math.max(4, selectedStrokeBox.maxY - selectedStrokeBox.minY)}%`,
+            }}
+            className="absolute cursor-move rounded border-2 border-dashed border-primary bg-primary/5"
+          >
+            <button
+              type="button"
+              aria-label="Delete shape"
+              onClick={(e) => {
+                e.stopPropagation();
+                deleteStroke(selectedStroke.id);
+              }}
+              className="absolute -right-2.5 -top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-white shadow"
+            >
+              <X className="h-3 w-3" />
+            </button>
+            <div
+              data-resize="true"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                containerRef.current?.setPointerCapture(e.pointerId);
+                actionRef.current = {
+                  kind: "resize-stroke",
+                  id: selectedStroke.id,
+                  origPoints: selectedStroke.points.map((p) => ({ ...p })),
+                  origBBox: selectedStrokeBox,
+                };
+              }}
+              title="Drag to resize"
+              className="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-sm border border-white bg-primary shadow"
+            />
+          </div>
+        )}
+
+        {/* Bordered Auto-Growing Text Boxes (ZERO scrollbar, Drag, Resize, Delete) */}
         {board.texts.map((item) => {
           const isSelected = selectedTextId === item.id;
           return (
             <div
               key={item.id}
-              onPointerDown={(e) => onTextPointerDown(e, item)}
-              onPointerMove={onTextPointerMove}
-              onPointerUp={onTextPointerUp}
+              data-board-item="text"
+              onPointerDown={(e) => {
+                if (tool !== "select") return;
+                if (
+                  (e.target as HTMLElement).closest("button") ||
+                  (e.target as HTMLElement).dataset.resize
+                ) {
+                  return;
+                }
+                e.stopPropagation();
+                setSelectedStrokeId(null);
+                setSelectedTextId(item.id);
+                if ((e.target as HTMLElement).tagName !== "TEXTAREA") {
+                  containerRef.current?.setPointerCapture(e.pointerId);
+                  actionRef.current = {
+                    kind: "drag-text",
+                    id: item.id,
+                    start: getPctPos(e),
+                    origX: item.x,
+                    origY: item.y,
+                  };
+                }
+              }}
               style={{
                 left: `${item.x}%`,
                 top: `${item.y}%`,
+                width: `${item.width}%`,
                 pointerEvents: tool === "select" ? "auto" : "none",
               }}
               className={cn(
-                "absolute min-w-[90px] max-w-[70%] rounded-md border px-1.5 py-0.5 transition-colors",
+                "absolute rounded-md border px-2 py-1.5 shadow-sm transition-colors",
                 isSelected
-                  ? "border-primary bg-primary/5 ring-1 ring-primary/40"
-                  : "border-transparent hover:border-border"
+                  ? "border-primary bg-background/80 ring-1 ring-primary/40"
+                  : "border-border/80 bg-background/50 hover:border-primary/60"
               )}
             >
+              {/* Small drag strip at top of selected text box */}
               {isSelected && (
-                <button
-                  type="button"
-                  aria-label="Delete text"
-                  onClick={() => deleteText(item.id)}
-                  className="absolute -right-2.5 -top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-white shadow"
-                >
-                  <X className="h-3 w-3" />
-                </button>
+                <>
+                  <div
+                    title="Drag to move text"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      containerRef.current?.setPointerCapture(e.pointerId);
+                      actionRef.current = {
+                        kind: "drag-text",
+                        id: item.id,
+                        start: getPctPos(e),
+                        origX: item.x,
+                        origY: item.y,
+                      };
+                    }}
+                    className="mb-1 h-1.5 w-10 cursor-move rounded-full bg-primary/40"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Delete text"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteText(item.id);
+                    }}
+                    className="absolute -right-2.5 -top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-white shadow"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                  <div
+                    data-resize="true"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      containerRef.current?.setPointerCapture(e.pointerId);
+                      actionRef.current = {
+                        kind: "resize-text",
+                        id: item.id,
+                        start: getPctPos(e),
+                        origWidth: item.width,
+                        origFont: item.fontSize,
+                      };
+                    }}
+                    title="Drag to resize text box"
+                    className="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-sm border border-white bg-primary shadow"
+                  />
+                </>
               )}
-              <textarea
+
+              <AutoGrowTextarea
                 value={item.text}
+                color={resolveColor(item.color)}
+                fontSize={item.fontSize}
                 autoFocus={isSelected && item.text === ""}
-                onChange={(e) => updateText(item.id, e.target.value)}
-                onFocus={() => setSelectedTextId(item.id)}
-                placeholder="Type here..."
-                rows={Math.max(1, item.text.split("\n").length)}
-                style={{
-                  backgroundColor: "transparent",
-                  color: resolveColor(item.color),
+                onChange={(val) => updateText(item.id, val)}
+                onFocus={() => {
+                  setSelectedStrokeId(null);
+                  setSelectedTextId(item.id);
                 }}
-                className="w-full resize-none border-0 text-xs font-medium leading-snug outline-none placeholder:opacity-40"
               />
             </div>
           );
         })}
       </div>
 
-      {/* Bottom Floating Toolbar (inspired by reference image) */}
+      {/* Bottom Floating Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-2 py-1.5 shadow-sm">
         <div className="flex flex-wrap items-center gap-0.5">
           {tools.map(({ key, label, icon: Icon }) => (

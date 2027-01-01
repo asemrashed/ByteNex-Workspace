@@ -48,9 +48,10 @@ export function PersonalWorkspaceClient({
   const [selectedTask, setSelectedTask] = useState<PriorityTaskItem | null>(null);
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left main column (50% width on desktop) */}
-      <div className="space-y-6 lg:col-span-6">
+    <div className="space-y-6">
+      {/* Top 50/50 row: Urgent Tasks + Assigned Projects (left) | Digital Board (right) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-6">
         {/* Urgent & High Tasks (max 5, BEFORE Projects) */}
         <section className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -172,14 +173,11 @@ export function PersonalWorkspaceClient({
             </div>
           )}
         </section>
-
-        {/* Remaining sections passed from server component */}
-        {children}
       </div>
 
       {/* Right sticky Digital Board (50% width on desktop, synced with floating pen!) */}
       <div className="lg:col-span-6">
-        <div className="flex h-[560px] flex-col rounded-xl border border-border bg-card p-4 shadow-sm lg:sticky lg:top-20">
+        <div className="flex h-full min-h-[520px] flex-col rounded-xl border border-border bg-card p-4 shadow-sm">
           <h2 className="mb-3 shrink-0 text-sm font-semibold text-foreground">
             My Digital Board
           </h2>
@@ -188,6 +186,10 @@ export function PersonalWorkspaceClient({
           </div>
         </div>
       </div>
+      </div>
+
+      {/* Full-width sections below (NO blank space under notepad!) */}
+      <div className="space-y-6">{children}</div>
 
       {/* Task Preview Modal on clicking task title */}
       <Dialog
