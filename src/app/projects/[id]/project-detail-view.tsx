@@ -11,6 +11,7 @@ import {
 } from "@/app/actions/projects";
 import { EntityAssetsSection } from "@/components/ui/entity-assets-section";
 import { ProjectNotesSection } from "@/components/ui/project-notes-section";
+import { ProjectTasksView } from "@/app/projects/[id]/project-tasks-view";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,10 +47,15 @@ type UserOption = {
 type TaskItem = {
   id: string;
   title: string;
+  description: string | null;
   status: "BACKLOG" | "TO_DO" | "IN_PROGRESS" | "REVIEW" | "TESTING" | "DONE" | "BLOCKED";
   priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  startDate: string | null;
+  dueDate: string | null;
   assigneeId: string | null;
   assignee: { name: string | null; email: string } | null;
+  creator: { name: string | null; email: string };
+  createdAt: string;
 };
 
 type ProjectDetailProps = {
@@ -251,42 +257,23 @@ export function ProjectDetailView({
         )}
       </div>
 
+      {/* Row 1: Description (left) & Team Members (right) */}
       <div className="grid gap-6 md:grid-cols-3">
-        <div className="space-y-6 md:col-span-2">
-          <Card className="border-slate-200/80 shadow-sm">
+        <div className="md:col-span-2">
+          <Card className="h-full border-border shadow-sm">
             <CardHeader>
               <CardTitle className="text-base">Description</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="whitespace-pre-wrap text-sm text-slate-600">
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">
                 {project.description || "No description provided for this project."}
               </p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-slate-200/80 shadow-sm">
-            <CardContent className="pt-6">
-              <EntityAssetsSection
-                entityType="PROJECT"
-                entityId={project.id}
-                title="Project Files & Images"
-              />
-            </CardContent>
-          </Card>
-
-          <Card className="border-slate-200/80 shadow-sm">
-            <CardContent className="pt-6">
-              <ProjectNotesSection
-                projectId={project.id}
-                currentUserId={currentUserId}
-                canManage={canManage}
-              />
             </CardContent>
           </Card>
         </div>
 
         <div>
-          <Card className="border-slate-200/80 shadow-sm">
+          <Card className="h-full border-border shadow-sm">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-base font-medium">
                 Team Members ({project.members.length})
@@ -309,13 +296,13 @@ export function ProjectDetailView({
               {project.members.map((m) => (
                 <div
                   key={m.userId}
-                  className="flex items-center justify-between border-b border-slate-100 py-2 text-sm last:border-0"
+                  className="flex items-center justify-between border-b border-border py-2 text-sm last:border-0"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-slate-800">
+                    <p className="truncate font-medium text-foreground">
                       {m.name || m.email}
                     </p>
-                    <p className="text-xs text-slate-400">{m.role}</p>
+                    <p className="text-xs text-muted-foreground">{m.role}</p>
                   </div>
                   {canManage && (
                     <Button
@@ -334,6 +321,31 @@ export function ProjectDetailView({
           </Card>
         </div>
       </div>
+
+      {/* Row 2: Project Tasks Board (full width right after description & team) */}
+      <ProjectTasksView
+        projectId={project.id}
+        members={project.members}
+        tasks={tasks}
+      />
+
+      {/* Row 3: Team Notes & Discussion (single full-width container: Tiptap editor left | notes list right) */}
+      <ProjectNotesSection
+        projectId={project.id}
+        currentUserId={currentUserId}
+        canManage={canManage}
+      />
+
+      {/* Row 4: Project Files & Images (full width) */}
+      <Card className="border-border shadow-sm">
+        <CardContent className="pt-6">
+          <EntityAssetsSection
+            entityType="PROJECT"
+            entityId={project.id}
+            title="Project Files & Images"
+          />
+        </CardContent>
+      </Card>
 
       {/* Edit Project Modal */}
       <Dialog

@@ -6,6 +6,7 @@ import { getSessionUserWithRole, getProjectAccess } from "@/lib/project-access";
 import { recordAudit } from "@/lib/audit";
 import { AppError } from "@/lib/auth-utils";
 import { createNotification } from "@/lib/notifications";
+import { sanitizeRichHtml } from "@/lib/sanitize";
 
 const noteSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(255),
@@ -63,7 +64,8 @@ export async function createNote(data: z.infer<typeof noteSchema> | FormData): P
     throw new AppError("VALIDATION_ERROR", parsedData.error.errors[0].message, 400);
   }
 
-  const { title, content, isPrivate, projectId, recipientIds } = parsedData.data;
+  const { title, content: rawContent, isPrivate, projectId, recipientIds } = parsedData.data;
+  const content = sanitizeRichHtml(rawContent);
 
   // If projectId is provided, check access
   if (projectId) {
@@ -183,6 +185,9 @@ export async function updateNote(noteId: string, data: z.infer<typeof noteUpdate
   const { recipientIds, ...otherData } = parsedData.data;
 
   const updatePayload: any = { ...otherData };
+  if (typeof otherData.content === "string") {
+    updatePayload.content = sanitizeRichHtml(otherData.content);
+  }
   if (recipientIds) {
     updatePayload.recipients = {
       deleteMany: {},
