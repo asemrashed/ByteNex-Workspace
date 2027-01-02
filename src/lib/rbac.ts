@@ -10,7 +10,8 @@ export type Permission =
   | "task:assign"
   | "ticket:create"
   | "note:create"
-  | "audit:read";
+  | "audit:read"
+  | "finance:manage";
 
 const STANDARD_MEMBER_PERMISSIONS: Permission[] = [
   "task:create",
@@ -31,6 +32,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "ticket:create",
     "note:create",
     "audit:read",
+    "finance:manage",
   ],
   ADMIN: [
     "user:invite",
@@ -41,6 +43,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "ticket:create",
     "note:create",
     "audit:read",
+    "finance:manage",
   ],
   DEVELOPER: STANDARD_MEMBER_PERMISSIONS,
   SEO_STRATEGIST: STANDARD_MEMBER_PERMISSIONS,

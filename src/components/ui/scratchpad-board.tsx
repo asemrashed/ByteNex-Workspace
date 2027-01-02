@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getMyBoard, saveMyBoard } from "@/app/actions/board";
 
 type Tool = "select" | "pen" | "eraser" | "text" | "rect" | "arrow";
 
@@ -58,21 +59,30 @@ function getStorageKey(userId: string) {
   return `bytenex-board-v2:${userId}`;
 }
 
+function parseBoardData(raw: string): BoardState | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<BoardState>;
+    return {
+      strokes: Array.isArray(parsed.strokes) ? parsed.strokes : [],
+      texts: Array.isArray(parsed.texts)
+        ? parsed.texts.map((t) => ({
+            ...t,
+            width: typeof t.width === "number" ? t.width : 28,
+            fontSize: typeof t.fontSize === "number" ? t.fontSize : 13,
+          }))
+        : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
 function loadBoard(userId: string): BoardState {
   try {
     const raw = localStorage.getItem(getStorageKey(userId));
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<BoardState>;
-      return {
-        strokes: Array.isArray(parsed.strokes) ? parsed.strokes : [],
-        texts: Array.isArray(parsed.texts)
-          ? parsed.texts.map((t) => ({
-              ...t,
-              width: typeof t.width === "number" ? t.width : 28,
-              fontSize: typeof t.fontSize === "number" ? t.fontSize : 13,
-            }))
-          : [],
-      };
+      const parsed = parseBoardData(raw);
+      if (parsed) return parsed;
     }
   } catch {
     // ignore storage errors
@@ -179,10 +189,13 @@ export function ScratchpadBoard({
 
   const [selectedTextId, setSelectedTextId] = useState<string | null>(null);
   const [selectedStrokeId, setSelectedStrokeId] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<"idle" | "saving" | "saved">("idle");
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const activeStrokeRef = useRef<Stroke | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedFadeRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const actionRef = useRef<
     | null
@@ -227,7 +240,32 @@ export function ScratchpadBoard({
   }, []);
 
   useEffect(() => {
-    setBoard(loadBoard(userId));
+    let active = true;
+    const localBoard = loadBoard(userId);
+    setBoard(localBoard);
+
+    getMyBoard().then((res) => {
+      if (!active || !res.success) return;
+      if (res.data) {
+        const cloudBoard = parseBoardData(res.data);
+        if (cloudBoard) {
+          setBoard(cloudBoard);
+          try {
+            localStorage.setItem(getStorageKey(userId), JSON.stringify(cloudBoard));
+          } catch {
+            // ignore quota errors
+          }
+        }
+      } else if (localBoard.strokes.length > 0 || localBoard.texts.length > 0) {
+        // Auto-migrate existing local board data to Neon on first load
+        setSyncStatus("saving");
+        saveMyBoard(JSON.stringify(localBoard)).then((saveRes) => {
+          if (!active) return;
+          setSyncStatus(saveRes.success ? "saved" : "idle");
+        });
+      }
+    });
+
     function onSync(e: Event) {
       const ev = e as CustomEvent<{ userId: string; state: BoardState }>;
       if (ev.detail?.userId === userId) {
@@ -235,8 +273,30 @@ export function ScratchpadBoard({
       }
     }
     window.addEventListener(SYNC_EVENT, onSync);
-    return () => window.removeEventListener(SYNC_EVENT, onSync);
+    return () => {
+      active = false;
+      window.removeEventListener(SYNC_EVENT, onSync);
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (savedFadeRef.current) clearTimeout(savedFadeRef.current);
+    };
   }, [userId]);
+
+  function persistToCloud(next: BoardState) {
+    saveBoard(userId, next);
+    setSyncStatus("saving");
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    if (savedFadeRef.current) clearTimeout(savedFadeRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      saveMyBoard(JSON.stringify(next)).then((res) => {
+        if (res.success) {
+          setSyncStatus("saved");
+          savedFadeRef.current = setTimeout(() => setSyncStatus("idle"), 2000);
+        } else {
+          setSyncStatus("idle");
+        }
+      });
+    }, 500);
+  }
 
   function resolveColor(c: string): string {
     if (c === "auto") return isDark ? "#f1f5f9" : "#1e293b";
@@ -249,7 +309,7 @@ export function ScratchpadBoard({
       setRedoStack([]);
     }
     setBoard(next);
-    saveBoard(userId, next);
+    persistToCloud(next);
   }
 
   function handleUndo() {
@@ -258,7 +318,7 @@ export function ScratchpadBoard({
     setUndoStack((s) => s.slice(0, -1));
     setRedoStack((s) => [...s, board]);
     setBoard(prev);
-    saveBoard(userId, prev);
+    persistToCloud(prev);
   }
 
   function handleRedo() {
@@ -267,7 +327,7 @@ export function ScratchpadBoard({
     setRedoStack((s) => s.slice(0, -1));
     setUndoStack((s) => [...s, board]);
     setBoard(next);
-    saveBoard(userId, next);
+    persistToCloud(next);
   }
 
   function handleClear() {
@@ -501,7 +561,7 @@ export function ScratchpadBoard({
     }
     if (actionRef.current) {
       actionRef.current = null;
-      saveBoard(userId, board);
+      persistToCloud(board);
     }
   }
 
@@ -519,7 +579,7 @@ export function ScratchpadBoard({
       texts: board.texts.map((t) => (t.id === id ? { ...t, text } : t)),
     };
     setBoard(next);
-    saveBoard(userId, next);
+    persistToCloud(next);
   }
 
   function deleteText(id: string) {
@@ -776,6 +836,11 @@ export function ScratchpadBoard({
         </div>
 
         <div className="flex items-center gap-0.5">
+          {syncStatus !== "idle" && (
+            <span className="mr-1.5 text-[10px] font-medium text-muted-foreground">
+              {syncStatus === "saving" ? "Saving..." : "Synced"}
+            </span>
+          )}
           <button
             type="button"
             title="Undo"

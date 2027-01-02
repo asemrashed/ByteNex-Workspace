@@ -11,7 +11,7 @@ export type AuditDetails = Record<string, string | number | boolean | null | Rec
 export type AuditEntry = {
   actorId: string;
   action: string;
-  entityType: "PROJECT" | "TASK" | "TICKET" | "NOTE" | "USER" | "INVITATION";
+  entityType: "PROJECT" | "TASK" | "TICKET" | "NOTE" | "USER" | "INVITATION" | "INVESTMENT" | "EXPENSE";
   entityId: string;
   details?: AuditDetails;
 };

@@ -19,6 +19,7 @@ import {
   UserCircle,
   PanelLeftClose,
   PanelLeftOpen,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,7 @@ const LINKS = [
   { href: "/notes", label: "Notes", icon: FileText },
   { href: "/assets", label: "Assets", icon: FolderOpen },
   { href: "/daily-updates", label: "Daily Updates", icon: CalendarDays },
+  { href: "/finance", label: "Finance", icon: Wallet },
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/users", label: "Users & Team", icon: Users },
   { href: "/profile", label: "My Profile", icon: UserCircle },
